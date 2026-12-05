@@ -16,10 +16,12 @@ import { Panel } from "@/components/Panel";
 import { SectionHeader } from "@/components/SectionHeader";
 import { getChipOpportunities, getChipStatuses } from "@/lib/api";
 import { isGuestDemoMode } from "@/lib/accountStorage";
+import { chipPlayability } from "@/lib/chipAvailability";
 import type {
   ChipAvailabilityStatus,
   ChipOpportunitiesResponse,
   ChipOpportunity,
+  ChipOpportunityCandidate,
   ChipStatusRow,
 } from "@/lib/types";
 
@@ -100,9 +102,7 @@ function confidenceClass(confidence: ChipOpportunity["confidence"]): string {
   return "border-slate-200 bg-slate-50 text-slate-600";
 }
 
-function alternativeLabel(opportunity: ChipOpportunity, index: number): string {
-  const alternative = opportunity.alternatives[index];
-  if (!alternative) return "";
+function alternativeLabel(alternative: ChipOpportunityCandidate): string {
   const gameweek = alternative.gameweek ? `GW${alternative.gameweek}` : "later window";
   if (alternative.player) return `${gameweek} · ${alternative.player}`;
   if (alternative.blank_teams?.length || alternative.double_teams?.length) {
@@ -165,8 +165,30 @@ export default function ChipsPage() {
     };
   }, []);
 
-  const liveChips = chipStatus?.status === "ready" ? chipStatus.chips.map(liveChipCard) : [];
+  const liveChipRows = chipStatus?.status === "ready" ? chipStatus.chips : [];
+  const liveChips = liveChipRows.map(liveChipCard);
   const chipCards = liveChips.length ? liveChips : fallbackChips;
+  const opportunityCards =
+    opportunities?.status === "ready"
+      ? opportunities.opportunities
+          .map((opportunity) => ({
+            opportunity,
+            playability: chipPlayability(
+              opportunity.chip_type,
+              opportunity.recommended_gameweek,
+              liveChipRows,
+            ),
+            alternatives: opportunity.alternatives.filter(
+              (alternative) =>
+                chipPlayability(opportunity.chip_type, alternative.gameweek ?? null, liveChipRows)
+                  .state !== "blocked",
+            ),
+          }))
+          .sort(
+            (a, b) =>
+              Number(a.playability.state === "blocked") - Number(b.playability.state === "blocked"),
+          )
+      : [];
 
   return (
     <div className="space-y-6">
@@ -189,7 +211,8 @@ export default function ChipsPage() {
                 Strongest currently visible opportunities
               </h2>
               <p className="mt-1 max-w-3xl text-[13px] leading-6 text-slate-600">
-                These are league-wide suggestions, not personalized instructions. You remain in control of every chip.
+                These are league-wide suggestions, not personalized instructions. With your team connected,
+                windows for chips you&apos;ve already used are flagged. You remain in control of every chip.
               </p>
             </div>
           </div>
@@ -212,23 +235,26 @@ export default function ChipsPage() {
         ) : (
           <>
             <div className="mt-5 grid gap-4 xl:grid-cols-2">
-              {opportunities.opportunities.map((opportunity) => {
+              {opportunityCards.map(({ opportunity, playability, alternatives }) => {
                 const Icon = iconForChip(opportunity.chip_type);
+                const blocked = playability.state === "blocked";
                 return (
-                  <article key={opportunity.chip_type} className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                  <article key={opportunity.chip_type} className={`rounded-2xl border p-5 ${blocked ? "border-dashed border-amber-300 bg-white" : "border-slate-200 bg-slate-50"}`}>
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700">
+                        <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${blocked ? "border-slate-200 bg-white text-slate-400" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
                           <Icon className="h-5 w-5" />
                         </div>
                         <div>
                           <div className="text-xs font-semibold uppercase tracking-[0.13em] text-slate-500">
                             {opportunity.chip}
                           </div>
-                          <div className="mt-1 text-sm font-bold text-emerald-700">
-                            {opportunity.recommended_gameweek
-                              ? `Best visible window · GW${opportunity.recommended_gameweek}`
-                              : "No strong window yet"}
+                          <div className={`mt-1 text-sm font-bold ${blocked ? "text-amber-700" : "text-emerald-700"}`}>
+                            {blocked
+                              ? `Not available to you${opportunity.recommended_gameweek ? ` in GW${opportunity.recommended_gameweek}` : ""}`
+                              : opportunity.recommended_gameweek
+                                ? `Best visible window · GW${opportunity.recommended_gameweek}`
+                                : "No strong window yet"}
                           </div>
                         </div>
                       </div>
@@ -236,6 +262,13 @@ export default function ChipsPage() {
                         {opportunity.confidence} confidence
                       </div>
                     </div>
+
+                    {playability.state === "blocked" ? (
+                      <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950">
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+                        <span>{playability.reason}</span>
+                      </div>
+                    ) : null}
 
                     <h3 className="mt-5 text-lg font-semibold leading-7 text-slate-950">{opportunity.headline}</h3>
                     <p className="mt-2 text-sm leading-6 text-slate-600">{opportunity.summary}</p>
@@ -259,13 +292,15 @@ export default function ChipsPage() {
                       {opportunity.why_wait}
                     </div>
 
-                    {opportunity.alternatives.length ? (
+                    {alternatives.length ? (
                       <div className="mt-4 border-t border-slate-200 pt-4">
-                        <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">Alternatives</div>
+                        <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+                          {blocked ? "Windows you can still play" : "Alternatives"}
+                        </div>
                         <div className="mt-2 flex flex-wrap gap-2">
-                          {opportunity.alternatives.slice(0, 3).map((_, index) => (
-                            <span key={alternativeLabel(opportunity, index)} className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-600">
-                              {alternativeLabel(opportunity, index)}
+                          {alternatives.slice(0, 3).map((alternative) => (
+                            <span key={alternativeLabel(alternative)} className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-600">
+                              {alternativeLabel(alternative)}
                             </span>
                           ))}
                         </div>
@@ -286,7 +321,7 @@ export default function ChipsPage() {
         <div className="mb-4">
           <h2 className="text-[18px] font-semibold text-slate-950">Your chips</h2>
           <p className="mt-1 text-[13px] text-slate-600">
-            Connecting a team is used only to show availability and usage—not to generate the recommendations above.
+            Your chip usage flags windows above that you can no longer play. It doesn&apos;t change how they&apos;re ranked.
           </p>
         </div>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">

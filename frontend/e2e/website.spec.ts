@@ -451,6 +451,27 @@ test("chip guide is readable and legacy decision routes have one destination", a
   await expect(page).toHaveURL(/\/stats$/);
 });
 
+test("chip guide flags a suggested chip the manager has already used", async ({ page }) => {
+  await page.route("**/api/fpl/team/*/chips", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      status: "ready",
+      message: "Ready",
+      chips: [
+        { key: "3xc-1", chip_type: "3xc", name: "Triple Captain 1", subtitle: "first half", number: 1, start_event: 1, stop_event: 19, status: "used", used_gameweek: 1 },
+        { key: "3xc-2", chip_type: "3xc", name: "Triple Captain 2", subtitle: "second half", number: 2, start_event: 20, stop_event: 38, status: "not_yet_available", available_from: 20 },
+      ],
+    }),
+  }));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
+  await page.goto("/chips");
+  await expect(page.getByText("Not available to you in GW4")).toBeVisible();
+  await expect(page.getByText("You already used Triple Captain 1 in GW1. Triple Captain 2 opens in GW20.")).toBeVisible();
+  await expect(page.getByText("Best visible window · GW4")).toHaveCount(0);
+  await expectNoSeriousAccessibilityViolations(page);
+});
+
 test("header menus close when clicking elsewhere or pressing Escape", async ({ page, isMobile }) => {
   test.skip(isMobile, "The desktop header menus are hidden on phones.");
   await page.addInitScript(() => localStorage.setItem("fpl_team_id", "5605168"));
