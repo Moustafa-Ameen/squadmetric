@@ -204,20 +204,54 @@
         ]
       },
       "recommended_points": 54.0
+    },
+    {
+      "best_option_points": 56.0,
+      "captured_at": "2026-12-04T23:28:00.663590Z",
+      "chip_gain": null,
+      "chips_considered": false,
+      "current_version": true,
+      "deadline": "2026-12-05T11:00:00Z",
+      "engine": "rolling-package-beam-v3-timed-chips",
+      "gain_vs_no_action": -1.0,
+      "gameweek": 14,
+      "no_action_points": 45.0,
+      "options_considered": 17,
+      "points_left_on_table": 12.0,
+      "recommendation": {
+        "captain": "Haaland",
+        "chip": null,
+        "hit_cost": 0,
+        "transfers": [
+          {
+            "in": "Lukás Hornícek",
+            "out": "Fraser Forster"
+          },
+          {
+            "in": "Harvey Barnes",
+            "out": "Bryan Mbeumo"
+          },
+          {
+            "in": "Francisco Evanilson de Lima Barbosa",
+            "out": "Jonah Kusi-Asare"
+          }
+        ]
+      },
+      "recommended_points": 44.0
     }
   ],
-  "generated_at": "2026-12-04T16:15:53.849949Z",
+  "generated_at": "2026-12-07T20:57:11.683826Z",
   "method": "Before each deadline SquadMetric saves its recommended plan and every alternative it considered. After official scores are final, each plan is scored with real points against keeping the squad unchanged. Totals count only plans from the current version of SquadMetric.",
   "schema_version": "track-record-v1",
   "season": "2026-27",
   "totals": {
-    "average_gain_vs_no_action": 1.8,
+    "average_gain_vs_no_action": 1.2,
     "earlier_version_scored": 3,
-    "scored": 4,
+    "scored": 5,
     "total_gain_from_chips": 0.0,
-    "total_gain_vs_no_action": 7.0,
+    "total_gain_vs_no_action": 6.0,
     "weeks_ahead": 2,
-    "weeks_behind": 2,
+    "weeks_behind": 3,
     "weeks_level": 0
   },
   "unscored_gameweeks": [

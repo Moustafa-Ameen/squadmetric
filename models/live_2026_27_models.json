@@ -3,27 +3,27 @@
     "captain": {
       "class": "sklearn.pipeline.Pipeline",
       "path": "live_2026_27_captain_points.joblib",
-      "sha256": "2899a3bd3392da65ab663d22cf97508b4cb598d751237188fd219e91b2b6fae6"
+      "sha256": "baa9324c1885360c074f79822fab44dadfe197b5e93d7d79a5116f61d97713b2"
     },
     "gradient": {
       "class": "sklearn.pipeline.Pipeline",
       "path": "live_2026_27_gradient_points.joblib",
-      "sha256": "08c69270ffe86bc8b2b3f392e2a00c68a8bd587dfb43d0aca29caea31b58dcc9"
+      "sha256": "3edc684f99bc2160dd61143b3cfd7bc25e22473673dc66b12095a84551d9e686"
     },
     "minutes_band": {
       "class": "squadmetric.minutes_model.MinutesBandConditionalModel",
       "path": "live_2026_27_minutes_band.joblib",
-      "sha256": "bf168c4daad5c290b0f383746d13c7c8d9b14f04080f611383f2b7f27b765dae"
+      "sha256": "10675fe5996b29f33592230e049a11cc75b14075477badd3e39cd43a74705b87"
     },
     "minutes_binary": {
       "class": "sklearn.pipeline.Pipeline",
       "path": "live_2026_27_minutes_binary.joblib",
-      "sha256": "2736ae04d9f42a8bfc3ecec6ed080c6f1957aa6fb2a519dff82889f377431537"
+      "sha256": "4f97e4a637ca87ee5ae6de837ddbf7cd4f4082ef15af37d3039f85e514ff9aaf"
     },
     "ridge": {
       "class": "sklearn.pipeline.Pipeline",
       "path": "live_2026_27_ridge_points.joblib",
-      "sha256": "7c35ef378a630370dcd59cbda5e066260bbdb8e127111b53eb500d8e03c126e8"
+      "sha256": "eb031d113aad0b3b18a638a50be2debc6ac028f533cf3f6b2a536e85b36715c7"
     }
   },
   "feature_columns": [
@@ -49,14 +49,15 @@
     10,
     11,
     12,
-    13
+    13,
+    14
   ],
-  "finalized_current_season_hash": "a8a5a6bbb282d6e66d0ddfc353094b5680922e88456e3e97b7d55b8d133bd63e",
-  "finalized_current_season_rows": 8510,
-  "generated_at": "2026-12-04T16:15:17.720828Z",
+  "finalized_current_season_hash": "689a2d3bcbe3f96c2b1369622760fca6afa705449b30093ff1fb55ba1ee9348f",
+  "finalized_current_season_rows": 9187,
+  "generated_at": "2026-12-07T20:56:25.284458Z",
   "schema_version": "live-models-v2-finalized-current-season",
   "target_season": "2026-27",
-  "training_rows": 93821,
+  "training_rows": 94498,
   "training_seasons": [
     "2023-24",
     "2024-25",
