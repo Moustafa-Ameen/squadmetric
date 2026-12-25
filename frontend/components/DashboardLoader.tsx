@@ -10,7 +10,7 @@ import { createDemoDecisionCenter } from "@/lib/demoDecision";
 import { timeAgo } from "@/lib/format";
 import { readManagerStateOverride } from "@/lib/managerState";
 import { DashboardClient } from "./DashboardClient";
-import { DashboardSkeleton } from "./LoadingState";
+import { DashboardSkeleton, PLAN_LOADING_MESSAGE, PlanErrorState } from "./LoadingState";
 
 export function DashboardLoader() {
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
@@ -18,12 +18,14 @@ export function DashboardLoader() {
   const [overviewError, setOverviewError] = useState(false);
   const [seasonError, setSeasonError] = useState(false);
   const [decisionCenter, setDecisionCenter] = useState<DecisionCenterResponse | null>(null);
+  const [planFailed, setPlanFailed] = useState(false);
   const [teamId, setTeamId] = useState("");
   const [guestMode, setGuestMode] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setPlanFailed(false);
     const linkedTeamId = window.localStorage.getItem("fpl_team_id") ?? "";
     const demoMode = isGuestDemoMode();
     setTeamId(linkedTeamId);
@@ -52,9 +54,10 @@ export function DashboardLoader() {
       setDecisionCenter(createDemoDecisionCenter(gameweek, season?.next_deadline ?? null));
     } else if (linkedTeamId) {
       try {
-        setDecisionCenter(await getDecisionCenter(linkedTeamId, 3, readManagerStateOverride(linkedTeamId)));
+        setDecisionCenter(await getDecisionCenter(linkedTeamId, 3, readManagerStateOverride(linkedTeamId, season?.next_gw ?? season?.current_gw)));
       } catch {
         setDecisionCenter(null);
+        setPlanFailed(true);
       }
     } else {
       setDecisionCenter(null);
@@ -67,11 +70,14 @@ export function DashboardLoader() {
   // Overview and season state resolve before the personalized planner. Keep the
   // honest loading state visible until that planner has finished instead of
   // briefly rendering the empty/error card with a null decision.
-  if (loading && !decisionCenter) return <DashboardSkeleton />;
+  if (loading && !decisionCenter) return <DashboardSkeleton message={teamId && !guestMode ? PLAN_LOADING_MESSAGE : undefined} />;
   // The guest demo plan is fixed sample data, so stale predictions (which also
   // block the overview endpoint) never hide it.
-  if (!guestMode && (overviewError || !overview || seasonState?.recommendations_ready === false)) {
+  if (!guestMode && seasonState?.recommendations_ready === false) {
     return <DashboardRefreshState seasonState={seasonState} loading={loading} onRefresh={load} />;
+  }
+  if (planFailed || (!guestMode && (overviewError || !overview))) {
+    return <PlanErrorState title="My Team" teamLinked={Boolean(teamId)} onRetry={() => void load()} />;
   }
 
   return <DashboardClient overview={overview} seasonState={seasonState} seasonStateUnavailable={seasonError} decisionCenter={decisionCenter} teamId={teamId} guestMode={guestMode} />;

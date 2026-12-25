@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { ChipExpiryNotice } from "@/components/ChipExpiryNotice";
 import { Panel } from "@/components/Panel";
 import { SectionHeader } from "@/components/SectionHeader";
 import { getChipOpportunities, getChipStatuses } from "@/lib/api";
@@ -19,6 +20,7 @@ import { isGuestDemoMode } from "@/lib/accountStorage";
 import { chipPlayability } from "@/lib/chipAvailability";
 import type {
   ChipAvailabilityStatus,
+  ChipExpiry,
   ChipOpportunitiesResponse,
   ChipOpportunity,
   ChipOpportunityCandidate,
@@ -121,12 +123,28 @@ function formatUpdated(value?: string | null): string {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
+/** The best window may need the next chip set, so say what to do with the current one. */
+function BeforeExpiry({ opportunity, chips }: { opportunity: ChipOpportunity; chips: ChipStatusRow[] }) {
+  const window = opportunity.before_expiry;
+  if (!window || chipPlayability(opportunity.chip_type, window.last_gameweek, chips).state === "blocked") return null;
+  const slot = chips.find((chip) => chip.chip_type === opportunity.chip_type && chip.stop_event === window.last_gameweek);
+  return (
+    <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950">
+      <strong>{slot ? `Your ${slot.name} expires` : `If you still have your first ${opportunity.chip}, it expires`} at the GW{window.last_gameweek} deadline.</strong>{" "}
+      {window.candidate
+        ? `Its strongest visible window before then is ${alternativeLabel(window.candidate)}.`
+        : "No strong window is visible before then."}
+    </div>
+  );
+}
+
 export default function ChipsPage() {
   const [opportunities, setOpportunities] = useState<ChipOpportunitiesResponse | null>(null);
   const [chipStatus, setChipStatus] = useState<{
     status: "no_team" | "unavailable" | "ready";
     message: string;
     chips: ChipStatusRow[];
+    expiry?: ChipExpiry | null;
   } | null>(null);
 
   useEffect(() => {
@@ -196,6 +214,8 @@ export default function ChipsPage() {
         title="Chip Guide"
         subtitle="The strongest upcoming windows for each chip, based on public fixtures and form."
       />
+
+      <ChipExpiryNotice expiry={chipStatus?.status === "ready" ? chipStatus.expiry : null} />
 
       <Panel>
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -286,6 +306,8 @@ export default function ChipsPage() {
                         </ul>
                       </div>
                     ) : null}
+
+                    <BeforeExpiry opportunity={opportunity} chips={liveChipRows} />
 
                     <div className="mt-4 text-xs leading-5 text-slate-500">
                       <span className="font-semibold text-slate-700">Why you might wait: </span>

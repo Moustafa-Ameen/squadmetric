@@ -61,7 +61,7 @@ export default function LandingPage() {
                 </Link>
               </div>
               <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-600">
-                {["Clear weekly actions", "Confidence-aware alternatives", "No FPL password required"].map((item) => (
+                {["Clear weekly actions", "Alternatives compared", "No FPL password required"].map((item) => (
                   <span key={item} className="flex items-center gap-2">
                     <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
                       <Check className="h-3 w-3" />
@@ -125,7 +125,7 @@ export default function LandingPage() {
             <div className="mt-12 grid gap-5 md:grid-cols-3">
               {[
                 { icon: ShieldCheck, number: "01", title: "Link your team", body: "Use a public FPL Team ID or team URL. Your FPL login stays private." },
-                { icon: BarChart3, number: "02", title: "Review your plan", body: "See one primary recommendation plus safer and more aggressive alternatives." },
+                { icon: BarChart3, number: "02", title: "Review your plan", body: "See one main recommendation and how the other options compare." },
                 { icon: BellRing, number: "03", title: "Act before the deadline", body: "Check transfers, captaincy, bench order, and chip decisions in one place." },
               ].map(({ icon: Icon, number, title, body }) => (
                 <article key={number} className="rounded-3xl border border-slate-200 bg-slate-50 p-6">

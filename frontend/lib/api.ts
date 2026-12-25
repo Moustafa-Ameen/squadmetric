@@ -5,7 +5,6 @@ import type {
   CaptainPick,
   ChipOpportunitiesResponse,
   ChipStatusResponse,
-  ChipTipsResponse,
   DraftWorkspaceResponse,
   DecisionCenterResponse,
   DeadlineReadinessResponse,
@@ -15,7 +14,6 @@ import type {
   Player,
   PlayerComparisonResponse,
   PlayerHistoryPoint,
-  PlannerResponse,
   PostGameweekReviewResponse,
   SeasonState,
   SquadPlayer,
@@ -218,10 +216,6 @@ export async function getTeamTransfers(teamId: string): Promise<unknown[]> {
   return fetchJson(`/api/fpl/team/${teamId}/transfers`);
 }
 
-export async function getPlanner(teamId: string, horizon: number): Promise<PlannerResponse> {
-  return fetchJson(`/api/predictions/planner?team_id=${encodeURIComponent(teamId)}&horizon=${horizon}`);
-}
-
 export async function getDecisionCenter(
   teamId: string,
   horizon: 3 | 5 | 8 = 3,
@@ -265,11 +259,6 @@ export async function getPostGameweekReview(teamId: string): Promise<PostGamewee
   return fetchJson(`/api/review/post-gameweek?team_id=${encodeURIComponent(teamId)}`, {
     cache: "no-store",
   });
-}
-
-export async function getChipTips(teamId?: string): Promise<ChipTipsResponse> {
-  const suffix = teamId ? "?team_id=" + encodeURIComponent(teamId) : "";
-  return fetchJson("/api/chip-tips" + suffix, { cache: "no-store" });
 }
 
 export async function getChipOpportunities(): Promise<ChipOpportunitiesResponse> {

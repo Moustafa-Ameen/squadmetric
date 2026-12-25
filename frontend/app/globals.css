@@ -67,7 +67,6 @@ body {
   font-family: var(--font-mono), "SFMono-Regular", Consolas, monospace;
 }
 
-button,
 input,
 select {
   font: inherit;

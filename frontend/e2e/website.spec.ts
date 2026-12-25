@@ -85,11 +85,11 @@ test("privacy and terms are public, linked, and explicit about recommendation li
 
 test("guided onboarding accepts an official FPL URL and stores verified setup", async ({ page }) => {
   await page.goto("/onboarding");
-  await page.getByLabel("FPL Team ID or URL").fill("https://fantasy.premierleague.com/entry/5605168/history");
+  await page.getByLabel("FPL Team ID or URL").fill("https://fantasy.premierleague.com/entry/1234567/history");
   await page.getByRole("button", { name: "Rate my team" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   const stored = await page.evaluate(() => ({ teamId: localStorage.getItem("fpl_team_id"), preferences: localStorage.getItem("squadmetric_preferences"), guest: localStorage.getItem("squadmetric_guest_demo_v1") }));
-  expect(stored.teamId).toBe("5605168");
+  expect(stored.teamId).toBe("1234567");
   expect(JSON.parse(stored.preferences ?? "{}").riskStyle).toBe("balanced");
   expect(stored.guest).toBeNull();
 });
@@ -126,7 +126,7 @@ test("guest demo shows a full plan even when prediction data is stale", async ({
 });
 
 test("my team is readable, interactive, and offers a best-XI view", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "5605168"));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
   await page.goto("/squad");
   await expect(page.getByRole("heading", { name: "My Team" })).toBeVisible();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -157,7 +157,7 @@ test("my team is readable, interactive, and offers a best-XI view", async ({ pag
 });
 
 test("my team offers useful routes when prediction data needs a refresh", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "5605168"));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
   await page.route("**/api/fpl/season-state", (route) => route.fulfill({
     status: 200,
     contentType: "application/json",
@@ -202,7 +202,7 @@ test("players page keeps the official catalog usable while model data refreshes"
 });
 
 test("legacy captain route converges on the weekly plan", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "5605168"));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
   await page.route("**/api/fpl/season-state", (route) => route.fulfill({
     status: 200,
     contentType: "application/json",
@@ -227,7 +227,7 @@ test("legacy captain route converges on the weekly plan", async ({ page }) => {
 });
 
 test("a briefly trailing model keeps the plan visible and labels its data", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "5605168"));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
   await page.route("**/api/fpl/season-state", (route) => route.fulfill({
     status: 200,
     contentType: "application/json",
@@ -247,7 +247,7 @@ test("a briefly trailing model keeps the plan visible and labels its data", asyn
 });
 
 test("legacy planner route converges on the weekly plan", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "5605168"));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
   await page.goto("/planner");
   await expect(page).toHaveURL(/\/decisions$/);
   await expect(page.getByRole("heading", { name: "This Week · GW1" })).toBeVisible();
@@ -255,7 +255,7 @@ test("legacy planner route converges on the weekly plan", async ({ page }) => {
 });
 
 test("personal plan explains package funding and accepts corrected manager state", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "5605168"));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
   await page.goto("/decisions");
 
   await expect(page.getByRole("heading", { name: "This Week · GW1" })).toBeVisible();
@@ -270,23 +270,25 @@ test("personal plan explains package funding and accepts corrected manager state
   await page.getByLabel("Free transfers").selectOption("3");
   await page.getByRole("button", { name: "Recalculate" }).click();
   await expect(page.getByRole("heading", { name: "This Week · GW1" })).toBeVisible();
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("squadmetric_manager_state_v1:5605168") ?? "null"));
-  expect(saved).toEqual({ bank: 2.5, freeTransfers: 3 });
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("squadmetric_manager_state_v1:1234567") ?? "null"));
+  expect(saved).toEqual({ bank: 2.5, freeTransfers: 3, gameweek: 1 });
   await expectNoSeriousAccessibilityViolations(page);
 });
 
 test("performance evidence is readable and states its limits", async ({ page }) => {
   await page.goto("/proof");
   await expect(page.getByRole("heading", { name: "Performance evidence" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "143 to 474 points above the average FPL manager" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Full-season simulation results" }).getByText("+474")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "188 to 459 points above the average FPL manager" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Full-season simulation results" }).getByText("+459")).toBeVisible();
   await expect(page.getByText("These are simulations, not real FPL teams", { exact: false })).toBeVisible();
   await expect(page.getByRole("region", { name: "Full-season simulation results" }).getByText("Not available")).toBeVisible();
-  await expect(page.getByText("where they finished just 4 points ahead of playing without chips", { exact: false })).toBeVisible();
+  await expect(page.getByText("where they finished 49 points ahead of playing without chips", { exact: false })).toBeVisible();
   await expect(page.getByText("The model is tested on matches it was not trained to predict.")).toBeVisible();
-  await expect(page.getByText("Prediction accuracy rank").locator("..").getByText("#1")).toBeVisible();
+  await expect(page.getByText("Prediction accuracy rank").locator("..").getByText("#2 of 3")).toBeVisible();
   await expect(page.getByText("Captain strategy rank").locator("..").getByText("#1 of 2")).toBeVisible();
-  await expect(page.getByText("Top-10 identification rank").locator("..").getByText("#1 of 2")).toBeVisible();
+  await expect(page.getByText("Top-10 identification rank").locator("..").getByText("#2 of 3")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Prediction accuracy table" }).getByRole("row", { name: /Gradient boosting.*Best/ })).toBeVisible();
+  await expect(page.getByText("the replay could see slightly ahead", { exact: false })).toBeVisible();
   await expect(page.getByText("What it does not prove")).toBeVisible();
   await expect(page.getByText("A guaranteed top-1% finish or a fixed season score.")).toBeVisible();
   await expectNoSeriousAccessibilityViolations(page);
@@ -297,16 +299,120 @@ test("a slow plan explains that it is still being built", async ({ page }) => {
     await new Promise((resolve) => setTimeout(resolve, 1500));
     await route.fallback();
   });
-  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "5605168"));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
   await page.goto("/decisions");
   await expect(page.getByText("Building your plan", { exact: false })).toBeVisible();
   await expect(page.getByText("Building your plan", { exact: false })).toHaveCount(0);
 });
 
+test("a failed plan keeps the team linked and offers another try", async ({ page }) => {
+  let failing = true;
+  await page.route("**/api/predictions/decision-center*", (route) => failing
+    ? route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Busy" }) })
+    : route.fallback());
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
+
+  for (const path of ["/dashboard", "/decisions"]) {
+    failing = true;
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "We couldn’t build your plan" })).toBeVisible();
+    await expect(page.getByText("Connect a public Team ID", { exact: false })).toHaveCount(0);
+    failing = false;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("heading", { name: "We couldn’t build your plan" })).toHaveCount(0);
+    await expect(page.getByText("Free transfers", { exact: false }).or(page.getByText("In the bank")).first()).toBeVisible();
+  }
+});
+
+test("my team gives no advice when the planner has none", async ({ page }) => {
+  await page.route("**/api/predictions/decision-center*", (route) => mockApi(route, {
+    status: "unavailable",
+    message: "SquadMetric couldn't build a legal plan for this squad, so there is no advice this week.",
+  }));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
+  await page.goto("/dashboard");
+
+  await expect(page.getByRole("heading", { name: "No advice for this squad yet" })).toBeVisible();
+  await expect(page.getByText("couldn't build a legal plan", { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Keep the free transfer" })).toHaveCount(0);
+});
+
+test("after the deadline the site waits for the next gameweek instead of advising", async ({ page }) => {
+  await page.route("**/api/predictions/decision-center*", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      team_id: 1234567,
+      season_state: "in_season",
+      gameweek: 17,
+      status: "unavailable",
+      rating: null,
+      message: "The GW17 deadline has passed. Your next plan will be ready once FPL opens GW18.",
+    }),
+  }));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
+
+  for (const path of ["/dashboard", "/decisions"]) {
+    await page.goto(path);
+    await expect(page.getByText("The GW17 deadline has passed.", { exact: false })).toBeVisible();
+    await expect(page.getByText("Connect a public Team ID", { exact: false })).toHaveCount(0);
+  }
+});
+
+test("saved FPL data is labelled while FPL is down", async ({ page }) => {
+  await page.route("**/api/fpl/season-state", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      ...seasonState,
+      data_freshness: { ...seasonState.data_freshness, fpl_saved_copy_since: "2026-12-26T09:00:00Z" },
+    }),
+  }));
+  await page.goto("/stats");
+  await expect(page.getByText("FPL’s data service isn’t responding", { exact: false })).toBeVisible();
+  await expectNoSeriousAccessibilityViolations(page);
+});
+
+test("the player drawer keeps keyboard focus and shows the forecast", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Phones open the card view, which was already a button");
+  await page.goto("/stats");
+  const name = page.getByRole("button", { name: "Erling Haaland", exact: true });
+  await name.focus();
+  await page.keyboard.press("Enter");
+
+  const drawer = page.getByRole("dialog");
+  await expect(drawer.getByRole("heading", { name: "Erling Haaland" })).toBeVisible();
+  await expect(drawer.getByRole("region", { name: "Player summary" })).toContainText("7.3");
+  for (let press = 0; press < 8; press += 1) {
+    await page.keyboard.press("Tab");
+    expect(await drawer.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expect(name).toBeFocused();
+});
+
+test("disconnecting a team clears its saved plans but keeps the watchlist", async ({ page }) => {
+  await page.goto("/settings");
+  await page.evaluate(() => {
+    localStorage.setItem("fpl_team_id", "1234567");
+    localStorage.setItem("squadmetric_weekly_recommendations_v1", "[{}]");
+    localStorage.setItem("squadmetric_decision_history_v1", "[{}]");
+    localStorage.setItem("watchlist", '["Player 1"]');
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  await expect(page.getByRole("button", { name: "Disconnect" })).toHaveCount(0);
+
+  const left = await page.evaluate(() => Object.keys(localStorage).sort());
+  expect(left).toEqual(["watchlist"]);
+  await expectNoSeriousAccessibilityViolations(page);
+});
+
 test("a chip call is labelled experimental and leaves the decision to the manager", async ({ page }) => {
   decisionChipAction = "3xc";
   try {
-    await page.addInitScript(() => localStorage.setItem("fpl_team_id", "5605168"));
+    await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
     await page.goto("/decisions");
     await expect(page.getByText("This plan uses your Triple Captain")).toBeVisible();
     await expect(page.getByText("Experimental", { exact: true })).toBeVisible();
@@ -321,7 +427,7 @@ test("a chip call is labelled experimental and leaves the decision to the manage
 test("a wildcard call replaces the transfer advice", async ({ page }) => {
   decisionChipAction = "wildcard";
   try {
-    await page.addInitScript(() => localStorage.setItem("fpl_team_id", "5605168"));
+    await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
     await page.goto("/decisions");
     await expect(page.getByRole("heading", { name: /Play your Wildcard/ })).toBeVisible();
     await expect(page.getByText("Wildcard replaces transfers")).toBeVisible();
@@ -331,7 +437,7 @@ test("a wildcard call replaces the transfer advice", async ({ page }) => {
 });
 
 test("decision dashboard prioritizes recommendations and progressively discloses evidence", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "5605168"));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "My Team" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your squad is B+" })).toBeVisible();
@@ -356,7 +462,7 @@ test("decision dashboard stays useful while recommendations await a prediction r
 });
 
 test("legacy deadline route redirects and the app remains keyboard reachable", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "5605168"));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
   await page.goto("/deadline");
   await expect(page).toHaveURL(/\/decisions$/);
   await expect(page.getByRole("heading", { name: "This Week · GW1" })).toBeVisible();
@@ -382,6 +488,23 @@ test("multi-draft workspace saves and compares a named legal draft", async ({ pa
   await expectNoSeriousAccessibilityViolations(page);
 });
 
+test("draft workspace closes during the season without asking for a new squad", async ({ page }) => {
+  let draftRequests = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/api/predictions/draft-workspace")) draftRequests += 1;
+  });
+  await page.route("**/api/fpl/season-state", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ ...seasonState, season_state: "in_season", current_gw: 16, next_gw: 17 }),
+  }));
+  await page.goto("/drafts");
+  await expect(page.getByRole("heading", { name: "Drafting is closed for this season" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open This Week" })).toHaveAttribute("href", "/decisions");
+  expect(draftRequests).toBe(0);
+  await expectNoSeriousAccessibilityViolations(page);
+});
+
 test("drafts saved under the old storage key move to the new key", async ({ page }) => {
   const saved = JSON.stringify([{ id: "saved-before-rename" }]);
   await page.addInitScript((value) => {
@@ -396,7 +519,7 @@ test("drafts saved under the old storage key move to the new key", async ({ page
 });
 
 test("results page handles preseason safely without an objective switch", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "5605168"));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
   await page.goto("/review");
   await expect(page.getByRole("heading", { name: "Your Results", exact: true })).toBeVisible();
   await expect(page.getByText("Waiting for the first finalized gameweek")).toBeVisible();
@@ -405,7 +528,7 @@ test("results page handles preseason safely without an objective switch", async 
 });
 
 test("navigation exposes one simple guest product structure", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "5605168"));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
   await page.goto("/dashboard");
   const navigation = page.getByRole("navigation", { name: (page.viewportSize()?.width ?? 1280) < 1024 ? "Mobile navigation" : "Primary navigation" });
   await expect(navigation.getByRole("link", { name: "My Team", exact: true })).toBeVisible();
@@ -422,7 +545,7 @@ test("navigation exposes one simple guest product structure", async ({ page }) =
 });
 
 test("fixtures keep squad and team targets one click apart", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "5605168"));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
   await page.goto("/fixtures");
 
   await expect(page.getByRole("heading", { name: "Your squad's upcoming fixtures" })).toBeVisible();
@@ -438,7 +561,7 @@ test("fixtures keep squad and team targets one click apart", async ({ page }) =>
 });
 
 test("chip guide is readable and legacy decision routes have one destination", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "5605168"));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
   await page.goto("/chips");
   await expect(page.getByRole("heading", { name: "Chip Guide" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your chips" })).toBeVisible();
@@ -472,9 +595,74 @@ test("chip guide flags a suggested chip the manager has already used", async ({ 
   await expectNoSeriousAccessibilityViolations(page);
 });
 
+const chipExpiry = {
+  chips: [
+    { key: "wildcard-1", chip_type: "wildcard", name: "Wildcard 1" },
+    { key: "3xc-1", chip_type: "3xc", name: "Triple Captain 1" },
+  ],
+  last_gameweek: 19,
+  deadline: "2027-01-01T18:30:00Z",
+  gameweeks_left: 3,
+  minimum_lost: 0,
+};
+
+test("the weekly plan warns about unused chips that are about to expire", async ({ page }) => {
+  await page.route("**/api/predictions/decision-center*", (route) => mockApi(route, {
+    chip_expiry: chipExpiry,
+    alternatives: [{
+      branch_id: "chip-option", chip: "bboost", transfers: [{ outgoing_id: 8, outgoing_name: "P8", incoming_id: 108, incoming_name: "Value" }],
+      hit_cost: 0, expected_gameweek_points: 66, expected_horizon_points: 194, gain_vs_no_action: 9, reason: "Test.",
+    }],
+  }));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
+  await page.goto("/decisions");
+  await expect(page.getByText("2 chips expire after GW19")).toBeVisible();
+  await expect(page.getByText("SquadMetric doesn't suggest one for this gameweek. The current plan plays Bench Boost in GW2.", { exact: false })).toBeVisible();
+  await page.getByText("Why this plan?").click();
+  await expect(page.getByText("Play Bench Boost", { exact: true })).toBeVisible();
+  await page.getByText("Other moves considered").click();
+  await expect(page.getByText("Play Bench Boost, P8 → Value")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Compare chip windows" })).toHaveAttribute("href", "/chips");
+  await expectNoSeriousAccessibilityViolations(page);
+});
+
+test("chip guide shows the best week for a chip that expires before the top window", async ({ page }) => {
+  await page.route("**/api/chip-opportunities", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      status: "ready", target_gameweek: 17, horizon_end_gameweek: 24, message: "Ready",
+      opportunities: [{
+        chip_type: "3xc", chip: "Triple Captain", recommended_gameweek: 24, headline: "Consider GW24", summary: "Summary.",
+        confidence: "high", why_now: [], why_wait: "Wait.", primary_candidate: { gameweek: 24, player: "P13" }, alternatives: [],
+        before_expiry: { last_gameweek: 19, candidate: { gameweek: 18, player: "P12" } },
+      }],
+    }),
+  }));
+  await page.route("**/api/fpl/team/*/chips", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      status: "ready",
+      message: "Ready",
+      expiry: chipExpiry,
+      chips: [
+        { key: "3xc-1", chip_type: "3xc", name: "Triple Captain 1", subtitle: "first half", number: 1, start_event: 1, stop_event: 19, status: "available" },
+        { key: "3xc-2", chip_type: "3xc", name: "Triple Captain 2", subtitle: "second half", number: 2, start_event: 20, stop_event: 38, status: "not_yet_available", available_from: 20 },
+      ],
+    }),
+  }));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
+  await page.goto("/chips");
+  await expect(page.getByText("2 chips expire after GW19")).toBeVisible();
+  await expect(page.getByText("Your Triple Captain 1 expires at the GW19 deadline.")).toBeVisible();
+  await expect(page.getByText("GW18 · P12", { exact: false })).toBeVisible();
+  await expectNoSeriousAccessibilityViolations(page);
+});
+
 test("header menus close when clicking elsewhere or pressing Escape", async ({ page, isMobile }) => {
   test.skip(isMobile, "The desktop header menus are hidden on phones.");
-  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "5605168"));
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
   await page.goto("/fixtures");
   const more = page.locator("details", { has: page.locator("summary", { hasText: "More" }) });
   await more.locator("summary").click();
@@ -499,17 +687,17 @@ async function expectNoSeriousAccessibilityViolations(page: Page) {
   expect(serious, serious.map((violation) => `${violation.id}: ${violation.help}`).join("\n")).toEqual([]);
 }
 
-async function mockApi(route: Route) {
+async function mockApi(route: Route, decisionOverrides: Record<string, unknown> = {}) {
   const url = new URL(route.request().url());
   const json = (body: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   if (url.pathname === "/api/health") return json({ status: "ok" });
   if (url.pathname === "/api/fpl/current-gw") return json({ current_gw: 1 });
   if (url.pathname === "/api/fpl/season-state") return json(seasonState);
   if (url.pathname === "/api/chip-opportunities") return json({ status: "ready", target_gameweek: 2, horizon_end_gameweek: 8, message: "Ready", model: "fixture-opportunity-v1", data_cutoff: "2026-08-18", personalized: false, automatic_chip_actions: false, opportunities: [{ chip_type: "3xc", chip: "Triple Captain", recommended_gameweek: 4, headline: "Consider Haaland in GW4", summary: "Strong attacking form meets a vulnerable defence.", confidence: "high", why_now: ["High projected involvement", "Opponent allows strong chances"], why_wait: "A double gameweek may offer a stronger ceiling.", primary_candidate: { gameweek: 4, player: "Haaland" }, alternatives: [] }] });
-  if (url.pathname === "/api/fpl/team/5605168/chips" || url.pathname === "/api/fpl/chips") return json({ status: "ready", team_id: 5605168, message: "Ready", chips: [{ key: "wc1", chip_type: "wildcard", name: "Wildcard 1", subtitle: "first half", number: 1, start_event: 1, stop_event: 19, status: "available" }] });
-  if (url.pathname === "/api/fpl/team/5605168") return json({ team_name: "Test XI", overall_rank: 1000, total_points: 0, bank_value: 0, current_gw_points: 0, squad_value: 100, free_transfers_available: 1 });
-  if (url.pathname === "/api/fpl/team/5605168/squad") return json(players.map((player, index) => ({ ...player, expected_points: player.gw1_points, raw_xp: player.gw1_points, start_adjusted_xp: player.gw1_points, form: 4, current_price: player.price, is_captain: index === 12, is_vice_captain: index === 8 })));
-  if (url.pathname === "/api/fpl/team/5605168/roster") return json(players.map((player, index) => ({ ...player, expected_points: null, raw_xp: 0, start_adjusted_xp: null, start_likelihood: null, form: 4, current_price: player.price, is_captain: index === 12, is_vice_captain: index === 8 })));
+  if (url.pathname === "/api/fpl/team/1234567/chips" || url.pathname === "/api/fpl/chips") return json({ status: "ready", team_id: 1234567, message: "Ready", chips: [{ key: "wc1", chip_type: "wildcard", name: "Wildcard 1", subtitle: "first half", number: 1, start_event: 1, stop_event: 19, status: "available" }] });
+  if (url.pathname === "/api/fpl/team/1234567") return json({ team_name: "Test XI", overall_rank: 1000, total_points: 0, bank_value: 0, current_gw_points: 0, squad_value: 100, free_transfers_available: 1 });
+  if (url.pathname === "/api/fpl/team/1234567/squad") return json(players.map((player, index) => ({ ...player, expected_points: player.gw1_points, raw_xp: player.gw1_points, start_adjusted_xp: player.gw1_points, form: 4, current_price: player.price, is_captain: index === 12, is_vice_captain: index === 8 })));
+  if (url.pathname === "/api/fpl/team/1234567/roster") return json(players.map((player, index) => ({ ...player, expected_points: null, raw_xp: 0, start_adjusted_xp: null, start_likelihood: null, form: 4, current_price: player.price, is_captain: index === 12, is_vice_captain: index === 8 })));
   if (url.pathname.match(/^\/api\/players\/.*\/history$/)) return json([
     { element_id: 1, gw: 1, price: 6.0, total_points: 2, minutes: 90, selected_by_percent: 5 },
     { element_id: 1, gw: 2, price: 6.0, total_points: 5, minutes: 90, selected_by_percent: 6 },
@@ -526,6 +714,7 @@ async function mockApi(route: Route) {
     { element_id: 102, name: "Bukayo Saka", web_name: "Saka", team: "Arsenal", team_code: 3, position: "MID", price: 10, total_points: 0, ppg: 6.5, form: 6.1, start_likelihood: 0.95, value: 0.65, captain_rank_score: 0, transfer_rank_score: 0, selected_by_percent: 42, metrics_available: false },
   ]);
   if (url.pathname === "/api/backtest/accuracy") return json([
+    { model: "Gradient boosting", raw_MAE: 2.0, raw_RMSE: 3.1, raw_beats_naive_MAE: "yes", raw_beats_naive_RMSE: "yes", adjusted_MAE: 1.7, adjusted_RMSE: 2.8, adjusted_beats_naive_MAE: "yes", adjusted_beats_naive_RMSE: "yes" },
     { model: "SquadMetric", raw_MAE: 2.1, raw_RMSE: 3.2, raw_beats_naive_MAE: "yes", raw_beats_naive_RMSE: "yes", adjusted_MAE: 1.8, adjusted_RMSE: 2.9, adjusted_beats_naive_MAE: "yes", adjusted_beats_naive_RMSE: "yes" },
     { model: "Naive form", raw_MAE: 2.5, raw_RMSE: 3.6, raw_beats_naive_MAE: "no", raw_beats_naive_RMSE: "no", adjusted_MAE: 2.3, adjusted_RMSE: 3.3, adjusted_beats_naive_MAE: "no", adjusted_beats_naive_RMSE: "no" },
   ]);
@@ -534,11 +723,12 @@ async function mockApi(route: Route) {
     { strategy: "Most popular player", total_captain_points: 472, avg_per_gameweek: 12.4 },
   ]);
   if (url.pathname === "/api/backtest/season-simulations") return json({ seasons: [
-    { season: "2023-24", squadmetric_points: 2146, no_chip_points: 2142, average_manager_points: 2003, difference: 143, gameweeks_ahead: 22, gameweeks_level: 1, gameweeks_behind: 15, top_one_percent_cutoff: null },
-    { season: "2024-25", squadmetric_points: 2353, no_chip_points: 2275, average_manager_points: 2008, difference: 345, gameweeks_ahead: 28, gameweeks_level: 1, gameweeks_behind: 9, top_one_percent_cutoff: { low: 2504, high: 2508 } },
-    { season: "2025-26", squadmetric_points: 2369, no_chip_points: 2051, average_manager_points: 1895, difference: 474, gameweeks_ahead: 32, gameweeks_level: 0, gameweeks_behind: 6, top_one_percent_cutoff: { low: 2296, high: 2319 } },
+    { season: "2023-24", squadmetric_points: 2191, no_chip_points: 2142, average_manager_points: 2003, difference: 188, gameweeks_ahead: 22, gameweeks_level: 1, gameweeks_behind: 15, top_one_percent_cutoff: null },
+    { season: "2024-25", squadmetric_points: 2467, no_chip_points: 2275, average_manager_points: 2008, difference: 459, gameweeks_ahead: 32, gameweeks_level: 1, gameweeks_behind: 5, top_one_percent_cutoff: { low: 2504, high: 2508 } },
+    { season: "2025-26", squadmetric_points: 2283, no_chip_points: 2051, average_manager_points: 1895, difference: 388, gameweeks_ahead: 29, gameweeks_level: 2, gameweeks_behind: 7, top_one_percent_cutoff: { low: 2296, high: 2319 } },
   ] });
   if (url.pathname === "/api/backtest/top10") return json([
+    { model: "Gradient boosting", precision_at_10: 0.18, recall_at_10: 0.18 },
     { model: "SquadMetric", precision_at_10: 0.16, recall_at_10: 0.16 },
     { model: "Naive form", precision_at_10: 0.1, recall_at_10: 0.1 },
   ]);
@@ -565,7 +755,7 @@ async function mockApi(route: Route) {
   if (url.pathname === "/api/predictions/decision-center") return json({
     status: "ready",
     message: "Complete personalized weekly decision from one legal planner state.",
-    team_id: 5605168,
+    team_id: 1234567,
     season_state: "in_season",
     gameweek: 1,
     horizon: Number(url.searchParams.get("horizon") ?? 3),
@@ -618,7 +808,7 @@ async function mockApi(route: Route) {
       funds_released: 2,
       funds_spent: 2,
       funding_explanation: "P8 to Value releases £2.0m, helping fund P9 to Star.",
-      future_plan: [{ gameweek: 2, transfers: [], transfer_count: 0, hit_cost: 0, expected_points: 61, net_expected_points: 61, bank_before: 0.5, bank_after: 0.5, free_transfers_before: 1, free_transfers_after: 2, funds_released: 0, funds_spent: 0 }],
+      future_plan: [{ gameweek: 2, chip: "bboost", transfers: [], transfer_count: 0, hit_cost: 0, expected_points: 61, net_expected_points: 61, bank_before: 0.5, bank_after: 0.5, free_transfers_before: 1, free_transfers_after: 2, funds_released: 0, funds_spent: 0 }],
       chip_action: decisionChipAction,
       chip_key: decisionChipAction === "save" ? "none" : `${decisionChipAction}:2`,
       starting_xi: decisionStarters,
@@ -637,6 +827,7 @@ async function mockApi(route: Route) {
     },
     no_action: { expected_gameweek_points: 60, expected_horizon_points: 185, starting_ids: decisionStarters.map((player) => player.element_id), captain_id: 13, vice_captain_id: 8, reason: "Roll." },
     alternatives: [],
+    ...decisionOverrides,
   });
   if (url.pathname === "/api/fixtures") return json([]);
   if (url.pathname === "/api/fixtures/ticker") return json([
@@ -686,7 +877,7 @@ async function mockApi(route: Route) {
   });
   if (url.pathname === "/api/review/post-gameweek") return json({
     schema_version: "post-gameweek-review-v1",
-    team_id: 5605168,
+    team_id: 1234567,
     season: "2026-27",
     official_finalized_gameweeks: [],
     reviewed_gameweeks: 0,

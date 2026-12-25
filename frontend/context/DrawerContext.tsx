@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
 
 interface DrawerContextValue {
   playerName: string | null;
@@ -12,13 +12,14 @@ const DrawerContext = createContext<DrawerContextValue | null>(null);
 
 export function DrawerProvider({ children }: { children: React.ReactNode }) {
   const [playerName, setPlayerName] = useState<string | null>(null);
+  const closeDrawer = useCallback(() => setPlayerName(null), []);
   const value = useMemo(
     () => ({
       playerName,
       openDrawer: setPlayerName,
-      closeDrawer: () => setPlayerName(null),
+      closeDrawer,
     }),
-    [playerName],
+    [closeDrawer, playerName],
   );
 
   return <DrawerContext.Provider value={value}>{children}</DrawerContext.Provider>;

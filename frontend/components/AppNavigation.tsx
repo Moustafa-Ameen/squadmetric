@@ -14,10 +14,11 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Brand } from "./Brand";
 import { AccountMenu } from "./AccountMenu";
 import { DismissibleMenu } from "./DismissibleMenu";
+import { useDialogFocus } from "@/lib/useDialogFocus";
 
 const primary = [
   { href: "/dashboard", label: "My Team", icon: Shield },
@@ -36,6 +37,9 @@ const secondary = [
 export function AppNavigation() {
   const pathname = usePathname();
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLElement>(null);
+  const closeMore = useCallback(() => setMobileMoreOpen(false), []);
+  useDialogFocus(moreRef, mobileMoreOpen, closeMore);
 
   return (
     <>
@@ -72,7 +76,7 @@ export function AppNavigation() {
 
       {mobileMoreOpen ? (
         <div className="fixed inset-0 z-[60] bg-slate-950/45 p-4 backdrop-blur-sm lg:hidden" role="presentation" onClick={() => setMobileMoreOpen(false)}>
-          <section role="dialog" aria-modal="true" aria-label="More navigation" className="absolute inset-x-3 bottom-3 rounded-3xl bg-white p-4 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <section ref={moreRef} role="dialog" aria-modal="true" aria-label="More navigation" className="absolute inset-x-3 bottom-3 rounded-3xl bg-white p-4 shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-center justify-between px-2 pb-3">
               <div><div className="font-bold text-slate-950">More from SquadMetric</div><div className="mt-1 text-xs text-slate-500">Fixtures, chips, results, and settings</div></div>
               <button type="button" onClick={() => setMobileMoreOpen(false)} aria-label="Close menu" className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-600"><X className="h-5 w-5" /></button>

@@ -1,6 +1,7 @@
 "use client";
 
 import { Copy, GitCompareArrows, RotateCcw, Save, Search, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { DecisionStatusNotice } from "@/components/DecisionStatusNotice";
 import { ErrorState, PlannerSkeleton } from "@/components/LoadingState";
@@ -55,7 +56,8 @@ export default function DraftWorkspacePage() {
       .then(async (state) => {
         if (cancelled) return;
         setSeasonState(state);
-        if (!state.recommendations_ready) return;
+        // The workspace plans GW1-8, so it has nothing to offer once the season starts.
+        if (state.season_state !== "pre_season" || !state.recommendations_ready) return;
         const response = await getDraftWorkspace(horizon, riskProfile);
         if (cancelled) return;
         setWorkspace(response);
@@ -144,6 +146,20 @@ export default function DraftWorkspacePage() {
 
   if (loading) return <PlannerSkeleton />;
   if (error) return <ErrorState />;
+  if (seasonState && seasonState.season_state !== "pre_season") {
+    return (
+      <div className="space-y-5">
+        <SectionHeader title="Draft Workspace" subtitle="Opening-squad drafts are for pre-season" />
+        <Panel>
+          <h2 className="text-lg font-extrabold text-slate-950">Drafting is closed for this season</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            This page builds a GW1 squad, so it opens again before next season starts. For your next deadline, use This Week.
+          </p>
+          <Link href="/decisions" className="fpl-button mt-4 inline-flex px-4 py-2 text-sm">Open This Week</Link>
+        </Panel>
+      </div>
+    );
+  }
   if (seasonState && !seasonState.recommendations_ready) {
     return (
       <div className="space-y-5">

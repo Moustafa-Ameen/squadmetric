@@ -226,6 +226,8 @@ export interface SeasonState {
   data_freshness: {
     fpl_api: string;
     fixtures: string;
+    /** Set when FPL has stopped answering and saved data is shown instead. */
+    fpl_saved_copy_since?: string | null;
   };
   recommendations_ready: boolean;
   decision_status: "ready" | "blocked" | "unavailable";
@@ -403,6 +405,7 @@ export interface DecisionCenterTransfer {
 
 export interface DecisionPathStep {
   gameweek: number;
+  chip?: string | null;
   transfers: DecisionCenterTransfer[];
   transfer_count: number;
   hit_cost: number;
@@ -508,6 +511,7 @@ export interface DecisionCenterResponse {
     free_transfers_source: "public_history_inference" | "user_override";
     can_override: boolean;
   } | null;
+  chip_expiry?: ChipExpiry | null;
   state_before?: {
     bank: number;
     free_transfers: number;
@@ -881,6 +885,15 @@ export interface ChipOpportunity {
   why_wait: string;
   primary_candidate: ChipOpportunityCandidate | null;
   alternatives: ChipOpportunityCandidate[];
+  before_expiry?: { last_gameweek: number; candidate: ChipOpportunityCandidate | null } | null;
+}
+
+export interface ChipExpiry {
+  chips: Array<{ key: string; chip_type: string; name: string }>;
+  last_gameweek: number;
+  deadline: string | null;
+  gameweeks_left: number;
+  minimum_lost: number;
 }
 
 export interface ChipOpportunitiesResponse {
@@ -931,6 +944,7 @@ export interface ChipStatusResponse {
   next_season_start?: string | null;
   message: string;
   chips: ChipStatusRow[];
+  expiry?: ChipExpiry | null;
 }
 
 export interface BacktestResult {

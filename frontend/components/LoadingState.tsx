@@ -2,9 +2,12 @@ export function LoadingState() {
   return <div role="status" aria-label="Loading decision data"><CardGridSkeleton /></div>;
 }
 
-export function DashboardSkeleton() {
+export const PLAN_LOADING_MESSAGE = "Building your plan. This usually takes about 15 seconds, and up to a minute when the site is busy.";
+
+export function DashboardSkeleton({ message }: { message?: string }) {
   return (
     <div className="space-y-6" role="status" aria-label="Loading your gameweek dashboard">
+      {message ? <p className="text-sm font-semibold text-slate-600">{message}</p> : null}
       <div className="space-y-3"><div className="skeleton h-4 w-28" /><div className="skeleton h-10 w-80 max-w-full" /><div className="skeleton h-4 w-[430px] max-w-full" /></div>
       <div className="skeleton h-20 rounded-2xl" />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.55fr)]"><div className="skeleton h-72 rounded-3xl" /><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1"><div className="skeleton h-32 rounded-3xl" /><div className="skeleton h-32 rounded-3xl" /></div></div>
@@ -151,6 +154,19 @@ export function ErrorState() {
   return (
     <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800">
       This section could not load. Retry shortly; if the problem continues, check the SquadMetric data service.
+    </div>
+  );
+}
+
+export function PlanErrorState({ title, teamLinked = true, onRetry }: { title: string; teamLinked?: boolean; onRetry: () => void }) {
+  return (
+    <div className="space-y-5">
+      <h1 className="text-3xl font-black tracking-[-0.04em] text-slate-950 sm:text-4xl">{title}</h1>
+      <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm leading-6 text-rose-900">
+        <h2 className="text-lg font-extrabold">{teamLinked ? "We couldn’t build your plan" : "We couldn’t load this page"}</h2>
+        <p className="mt-1">{teamLinked ? "Your team is still linked. " : ""}The data service may be busy, so please try again in a minute.</p>
+        <button type="button" onClick={onRetry} className="sm-secondary-button mt-4 px-4 py-2.5">Try again</button>
+      </div>
     </div>
   );
 }

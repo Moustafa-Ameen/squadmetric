@@ -31,6 +31,13 @@ export function timeAgo(hours: number | null | undefined): string {
   return `${Math.round(hours / 24)} days ago`;
 }
 
+export function formatDeadline(value?: string | null): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(date);
+}
+
 export function positionCode(position: string): string {
   const map: Record<string, string> = {
     Goalkeeper: "GK",

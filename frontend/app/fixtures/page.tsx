@@ -185,7 +185,7 @@ export default function FixturesPage() {
                         <FixtureChip
                           key={`${player.name}-${fixture.gw}-${index}`}
                           difficulty={fixture.difficulty}
-                          opponentShortName={fixture.opponent}
+                          opponentShortName={`${fixture.opponent} (${fixture.home ? "H" : "A"})`}
                         />
                     ))}
                   </div>
@@ -200,8 +200,8 @@ export default function FixturesPage() {
             <div className="space-y-3">
               <SquadScopeNotice state={squadState} />
               {!teamId ? (
-                <Link href="/settings" className="inline-flex text-sm font-semibold text-fpl-green hover:text-primary">
-                  Open Settings
+                <Link href="/onboarding" className="inline-flex text-sm font-semibold text-fpl-green hover:text-primary">
+                  Connect your team
                 </Link>
               ) : null}
             </div>
@@ -248,7 +248,7 @@ export default function FixturesPage() {
                     <FixtureChip
                       key={`${team.team}-${fixture.gw}-${index}`}
                       difficulty={fixture.difficulty}
-                      opponentShortName={fixture.opponent}
+                      opponentShortName={`${fixture.opponent} (${fixture.home ? "H" : "A"})`}
                     />
                   ))}
                 </div>

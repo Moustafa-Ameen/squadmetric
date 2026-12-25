@@ -4,7 +4,7 @@ import { LegalPage } from "@/components/LegalPage";
 export const metadata: Metadata = { title: "Terms of Use" };
 
 export default function TermsPage() {
-  return <LegalPage title="Terms of Use" intro="These terms govern your use of SquadMetric as an independent FPL analytics and recommendation service.">
+  return <LegalPage title="Terms of Use" updated="21 August 2026" intro="These terms govern your use of SquadMetric as an independent FPL analytics and recommendation service.">
     <Section title="Recommendations, not execution"><p>SquadMetric provides statistical estimates and decision support. It does not access your official FPL password, execute transfers, select captains, change your bench, or activate chips. You remain responsible for every official FPL action.</p></Section>
     <Section title="No guaranteed result"><p>Football outcomes, team news, lineups, fixture changes, and model uncertainty can make recommendations wrong. No score, rank, profit, availability, or top-1% finish is guaranteed.</p></Section>
     <Section title="Your browser data"><p>Link only public FPL identifiers you are entitled to use. Your team, drafts, watchlist, and preferences are stored in your browser and can be disconnected or exported from Settings.</p></Section>
