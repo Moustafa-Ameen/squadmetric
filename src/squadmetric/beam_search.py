@@ -900,9 +900,14 @@ def generate_transfer_options(
         candidates["decision_price"] = candidates["price"]
     squad_ids = {int(value) for value in squad["player_id"]}
     team_counts = squad.groupby(squad["team"].astype(str))["player_id"].size().to_dict()
+    # A real-life move can leave a manager with four players from one club. FPL
+    # allows that until the next transfer, which has to bring the club back down.
+    crowded = {team for team, count in team_counts.items() if count > MAX_PLAYERS_PER_TEAM}
     hit_cost = 0 if free_transfers > 0 else 4
     options: list[tuple[float, int, int, TransferDecision]] = []
     for outgoing in squad.itertuples(index=False):
+        if crowded and str(outgoing.team) not in crowded:
+            continue
         outgoing_id = int(outgoing.player_id)
         outgoing_group = position_group(outgoing.position)
         remaining = dict(team_counts)
@@ -1125,6 +1130,20 @@ def generate_transfer_plans(
                 break
         frontier = next_frontier
 
+    if _players_over_club_limit(original):
+        candidates = [
+            plan
+            for plan in candidates
+            if not _players_over_club_limit(
+                plan_squads[
+                    tuple(
+                        (int(move.outgoing_id or 0), int(move.incoming_id or 0))
+                        for move in plan.moves
+                    )
+                ]
+            )
+        ]
+
     def plan_key(plan: TransferPlan) -> tuple[float, int, tuple[tuple[int, int], ...]]:
         value = (
             plan.expected_horizon_net_gain
@@ -1183,6 +1202,11 @@ def generate_transfer_plans(
     return [empty, *selected]
 
 
+def _players_over_club_limit(squad: pd.DataFrame) -> int:
+    counts = squad.groupby(squad["team"].astype(str))["player_id"].size()
+    return int((counts - MAX_PLAYERS_PER_TEAM).clip(lower=0).sum())
+
+
 def _single_transfer_plans(
     squad: pd.DataFrame,
     predictions: pd.DataFrame,
@@ -1194,6 +1218,9 @@ def _single_transfer_plans(
 ) -> list[TransferPlan]:
     """Cheap future-step expansion once the root package decision is fixed."""
 
+    if _players_over_club_limit(squad) > 1:
+        # One move cannot make this squad legal, so only a roll is possible.
+        return [TransferPlan(bank_after=round(float(bank), 1))]
     options = generate_transfer_options(
         squad,
         _prune_candidates(
@@ -1256,8 +1283,10 @@ def apply_transfer_plan(
     """Apply every move in a same-deadline transfer plan in order."""
 
     updated = initialise_squad_economics(squad)
-    for move in plan.moves:
-        updated = _apply_transfer(updated, predictions, move)
+    for position, move in enumerate(plan.moves, start=1):
+        updated = _apply_transfer(
+            updated, predictions, move, validate=position == len(plan.moves)
+        )
     return updated
 
 

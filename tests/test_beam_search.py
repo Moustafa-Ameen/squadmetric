@@ -293,6 +293,26 @@ def test_transfer_branch_generation_is_legal_and_includes_control():
     assert all(option.hit_cost == 0 for option in options if option.made)
 
 
+@pytest.mark.parametrize("from_one_club", [4, 5])
+def test_a_real_life_move_over_the_club_limit_does_not_block_all_advice(from_one_club):
+    squad = _squad()
+    squad.loc[squad["player_id"].isin(range(3, 3 + from_one_club)), "team"] = "Crowded"
+    upgrades = squad.iloc[[2, 3, 7, 8]].copy()
+    upgrades["player_id"] = [100, 101, 102, 103]
+    upgrades["player_name"] = ["Up 100", "Up 101", "Up 102", "Up 103"]
+    upgrades["team"] = ["New A", "New B", "New C", "New D"]
+    upgrades["expected_points_adjusted"] = [3.0, 3.0, 9.0, 9.0]
+    predictions = pd.concat([squad, upgrades], ignore_index=True)
+
+    plans = generate_transfer_plans(squad, predictions, bank=0.0, free_transfers=2)
+
+    assert plans[0].count == 0
+    assert any(plan.count for plan in plans)
+    for plan in plans[1:]:
+        after = apply_transfer_plan(squad, predictions, plan)
+        assert after["team"].value_counts().max() <= 3
+
+
 def test_beam_search_is_reproducible_for_identical_inputs():
     squad = _squad()
     upgrade = squad.iloc[[5]].copy()
