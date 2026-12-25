@@ -471,10 +471,14 @@ def player_history(name: str) -> list[dict[str, Any]]:
     current_season = max(seasons.unique())
     filtered = filtered[filtered["season"].astype(str) == current_season].copy()
 
-    price = pd.to_numeric(filtered.get("price"), errors="coerce")
-    if "price_before_deadline" in filtered.columns:
-        price = price.fillna(pd.to_numeric(filtered["price_before_deadline"], errors="coerce"))
-    filtered["price"] = price
+    # Live rows only carry the pre-deadline columns, and production serves them
+    # without the historical training table that also has the plain ones.
+    for column in ("price", "selected_by_percent"):
+        values = pd.Series(float("nan"), index=filtered.index)
+        for source in (column, f"{column}_before_deadline"):
+            if source in filtered.columns:
+                values = values.fillna(pd.to_numeric(filtered[source], errors="coerce"))
+        filtered[column] = values
 
     filtered = filtered.sort_values("gameweek").tail(10)
     output = filtered.rename(columns={"gameweek": "gw"})

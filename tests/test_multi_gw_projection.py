@@ -6,8 +6,8 @@ from squadmetric.multi_gw_projection import (
     _baseline_from_rows,
     _fpl_difficulty,
     _model_opponent_strength,
-    _recent_baselines,
     project_player,
+    recent_baselines,
 )
 
 
@@ -54,7 +54,7 @@ def test_recent_baseline_uses_finalized_current_season_and_stable_player_id():
         ]
     )
 
-    baselines = _recent_baselines(history)
+    baselines = recent_baselines(history)
     baseline = _baseline_for_player(
         {"element_id": 10, "name": "A different display name"}, baselines
     )
@@ -95,7 +95,7 @@ def test_prior_season_id_collision_falls_back_to_player_name():
             "name": "Current Player",
             "season": "2026-27",
         },
-        _recent_baselines(history),
+        recent_baselines(history),
     )
 
     assert baseline["points_last_3"] == 4.0

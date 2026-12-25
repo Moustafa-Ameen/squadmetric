@@ -127,22 +127,36 @@ def historical_player_gw() -> pd.DataFrame:
     return load_dataset("historical_player_gw").copy()
 
 
-def live_current_player_gw() -> pd.DataFrame:
-    """Return finalized rows captured for the active live season."""
-
+def _live_history_path() -> Path:
     manifest_path = PROCESSED_DIR / "current_artifact_manifest.json"
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError, OSError, TypeError):
         manifest = {}
-    path = resolve_artifact_path(
+    return resolve_artifact_path(
         manifest.get("live_history_path")
         or (PROCESSED_DIR / "live_2026_27_player_gw.csv")
     )
+
+
+def live_current_player_gw() -> pd.DataFrame:
+    """Return finalized rows captured for the active live season."""
+
+    path = _live_history_path()
     if not path.is_file():
         logging.warning("Live current-season history is missing: %s", path)
         return pd.DataFrame()
     return _load_csv_path_versioned(str(path), path.stat().st_mtime_ns).copy()
+
+
+def serving_history_version() -> tuple[int, ...]:
+    """Change whenever a file behind ``serving_player_gw`` changes."""
+
+    paths = (_dataset_path("historical_player_gw"), _live_history_path())
+    return tuple(
+        path.stat().st_mtime_ns if path is not None and path.is_file() else 0
+        for path in paths
+    )
 
 
 @lru_cache(maxsize=8)

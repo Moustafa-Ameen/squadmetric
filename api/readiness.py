@@ -555,6 +555,16 @@ async def require_current_artifacts(response: Response) -> LiveDecisionReadiness
     return readiness
 
 
+def require_internal_caller() -> None:
+    """Hide routes no page uses from the public site.
+
+    Each one can hold the single production worker for over ten seconds. The
+    weekly evidence job runs in-process and overrides this dependency.
+    """
+
+    raise HTTPException(status_code=404, detail="Not Found")
+
+
 async def require_live_artifacts(response: Response) -> LiveDecisionReadiness:
     """Backward-compatible dependency name for live squad/chip routes."""
 

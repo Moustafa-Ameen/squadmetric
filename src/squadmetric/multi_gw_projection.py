@@ -126,8 +126,13 @@ def project_players(
     history: pd.DataFrame | None = None,
     fixture_scenario: FixtureScenario | None = None,
     captain_model: Any | None = None,
+    baselines: dict[Any, dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Project all supplied players over a 3, 5, or 8 gameweek horizon."""
+    """Project all supplied players over a 3, 5, or 8 gameweek horizon.
+
+    ``baselines`` lets a caller reuse ``recent_baselines(history)``, which takes
+    longer than the projection itself.
+    """
     if horizon_length not in ALLOWED_HORIZONS:
         raise ValueError(f"horizon_length must be one of {ALLOWED_HORIZONS}")
 
@@ -139,7 +144,8 @@ def project_players(
     )
     team_by_id = {team.get("id"): team for team in teams}
     points_model, minutes_model = models or load_planner_models()
-    baselines = _recent_baselines(history)
+    if baselines is None:
+        baselines = recent_baselines(history)
     set_piece_context = build_set_piece_context(player_rows)
     projections = [{**player, "projections": []} for player in player_rows]
 
@@ -283,7 +289,7 @@ def _project_row(
         else fixtures
     )
     team_by_id = {team.get("id"): team for team in teams}
-    baselines = _recent_baselines(history)
+    baselines = recent_baselines(history)
     baseline = _baseline_for_player(player, baselines)
     role_context = set_piece_context or build_set_piece_context([player])
 
@@ -534,7 +540,7 @@ def _gameweek_metadata(
     return {**row, **fixture_scenario.metadata()}
 
 
-def _recent_baselines(history: pd.DataFrame | None) -> dict[Any, dict[str, Any]]:
+def recent_baselines(history: pd.DataFrame | None) -> dict[Any, dict[str, Any]]:
     if history is None or history.empty:
         return {}
 
@@ -589,13 +595,15 @@ def _baseline_from_rows(rows: pd.DataFrame) -> dict[str, Any]:
     """Summarize one player's latest finalized rows, ordered by Gameweek."""
 
     last_three = rows.tail(RECENT_WINDOW)
+    # Live rows do not name the team, which must not look like a transfer.
+    prior_team = rows.iloc[-1].get("team", "")
     return {
         "minutes_last_3": float(last_three["minutes"].sum()),
         "points_last_3": float(last_three["total_points"].sum()),
         "starts_last_3": float((last_three["minutes"] >= ROLE_FORM_START_MINUTES).sum()),
         "minutes_last_1": float(rows["minutes"].iloc[-1]),
         "points_last_8": float(rows["total_points"].tail(POINTS_FORM_WINDOW).mean()),
-        "prior_team": str(rows.iloc[-1].get("team") or ""),
+        "prior_team": "" if pd.isna(prior_team) else str(prior_team),
         "source_season": str(rows.iloc[-1]["season"]),
         "latest_gameweek": int(rows["gameweek"].max()),
     }

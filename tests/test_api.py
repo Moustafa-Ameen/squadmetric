@@ -1,15 +1,19 @@
 import asyncio
 import json
+import threading
 from datetime import UTC, datetime, timedelta
 
 import pandas as pd
 import pytest
+from api import data_service
 from api.main import app
 from api.readiness import (
     LiveDecisionReadiness,
     require_current_artifacts,
+    require_internal_caller,
     require_live_artifacts,
 )
+from api.routers import backtest as backtest_router
 from api.routers import chips as chips_router
 from api.routers import fpl_live
 from api.routers import operations as operations_router
@@ -21,8 +25,11 @@ from api.routers.fixtures import TEAM_SHORT_NAMES, TEAM_STRENGTH, _ticker_from_n
 from fastapi import HTTPException
 from httpx import ASGITransport, AsyncClient
 
+from squadmetric.production_portfolio import get_production_portfolio
+
 app.dependency_overrides[require_live_artifacts] = lambda: None
 app.dependency_overrides[require_current_artifacts] = lambda: None
+app.dependency_overrides[require_internal_caller] = lambda: None
 
 
 async def _get(path: str):
@@ -419,6 +426,46 @@ def test_player_comparison_nulls_live_metrics_during_season_transition(monkeypat
         assert "season starts" in player["live_metrics_unavailable_reason"]
 
 
+def test_player_history_works_with_only_the_live_season_file(monkeypatch):
+    live = pd.DataFrame(
+        {
+            "season": ["2026-27"] * 2,
+            "player_id": [411] * 2,
+            "player_name": ["Example Forward"] * 2,
+            "gameweek": [16, 15],
+            "price_before_deadline": [15.8, 15.7],
+            "selected_by_percent_before_deadline": [78.3, 77.3],
+            "minutes": [90.0, 60.0],
+            "next_gameweek_points": [13.0, 6.0],
+        }
+    )
+    # Production has no historical training table, only this file.
+    monkeypatch.setattr(data_service, "historical_player_gw", pd.DataFrame)
+    monkeypatch.setattr(data_service, "live_current_player_gw", lambda: live)
+
+    response = asyncio.run(_get("/api/players/Example Forward/history"))
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            "element_id": 411,
+            "gw": 15,
+            "price": 15.7,
+            "total_points": 6.0,
+            "minutes": 60.0,
+            "selected_by_percent": 77.3,
+        },
+        {
+            "element_id": 411,
+            "gw": 16,
+            "price": 15.8,
+            "total_points": 13.0,
+            "minutes": 90.0,
+            "selected_by_percent": 78.3,
+        },
+    ]
+
+
 def test_players_form_falls_back_to_recent_history_when_snapshot_is_zero(monkeypatch):
     ranked_players = pd.DataFrame(
         [
@@ -698,6 +745,45 @@ def test_captaincy_predictions_use_current_season_projection(monkeypatch):
     assert "adjusted_pts" not in payload[0]
 
 
+async def _bootstrap_before_season():
+    return {
+        "events": [
+            {"id": 1, "deadline_time": "2099-08-14T17:30:00Z", "finished": False}
+        ]
+    }
+
+
+@pytest.mark.parametrize("route", ["initial-squad", "draft-workspace"])
+def test_opening_squad_routes_refuse_quickly_once_the_season_starts(monkeypatch, route):
+    async def bootstrap_in_season():
+        return {
+            "events": [
+                {"id": 1, "deadline_time": "2026-08-14T17:30:00Z", "finished": True},
+                {
+                    "id": 2,
+                    "deadline_time": "2026-08-21T17:30:00Z",
+                    "finished": False,
+                    "is_current": True,
+                },
+            ]
+        }
+
+    async def unexpected_projection(**kwargs):
+        raise AssertionError("The heavy opening-squad work must not start in season")
+
+    monkeypatch.setattr(
+        predictions_router.fpl_client, "get_bootstrap", bootstrap_in_season
+    )
+    monkeypatch.setattr(
+        predictions_router, "live_projection_rows", unexpected_projection
+    )
+
+    response = asyncio.run(_get(f"/api/predictions/{route}?horizon=8"))
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "opening_squad_closed"
+
+
 def test_initial_squad_uses_current_projections_and_is_fpl_legal(
     monkeypatch, tmp_path
 ):
@@ -814,8 +900,24 @@ def test_initial_squad_uses_current_projections_and_is_fpl_legal(
         encoding="utf-8",
     )
     monkeypatch.setattr(predictions_router, "P11_OUTPUT", p11_path)
+    monkeypatch.setattr(
+        predictions_router.fpl_client, "get_bootstrap", _bootstrap_before_season
+    )
+    solver_threads = []
+
+    def recording_optimizer(*args, **kwargs):
+        solver_threads.append(threading.current_thread())
+        return optimize_opening_squad(*args, **kwargs)
+
+    optimize_opening_squad = predictions_router.optimize_opening_squad
+    monkeypatch.setattr(
+        predictions_router, "optimize_opening_squad", recording_optimizer
+    )
 
     response = asyncio.run(_get("/api/predictions/initial-squad?horizon=8"))
+    # Solving on the main thread would freeze every other request.
+    assert solver_threads
+    assert threading.main_thread() not in solver_threads
 
     assert response.status_code == 200
     payload = response.json()
@@ -1093,6 +1195,42 @@ def test_roster_endpoint_keeps_public_team_available_without_predictions(monkeyp
     }]
 
 
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/api/predictions/planner?team_id=10&horizon=3"),
+        ("GET", "/api/chip-tips?team_id=10"),
+        ("POST", "/api/predictions/provisional-team-rating"),
+    ],
+)
+def test_heavy_routes_no_page_uses_are_not_public(monkeypatch, method, path):
+    monkeypatch.delitem(app.dependency_overrides, require_internal_caller)
+
+    async def request():
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            body = {"element_ids": list(range(1, 16))} if method == "POST" else None
+            return await client.request(method, path, json=body)
+
+    assert asyncio.run(request()).status_code == 404
+
+
+def test_planner_uses_the_squad_fpl_restores_after_a_free_hit(monkeypatch):
+    published = {
+        14: {"active_chip": None, "picks": [{"element": 1}]},
+        15: {"active_chip": "freehit", "picks": [{"element": 2}]},
+        16: {"active_chip": "bboost", "picks": [{"element": 3}]},
+    }
+
+    async def fake_picks(team_id, gameweek):
+        return published[gameweek]
+
+    monkeypatch.setattr(planner_router.fpl_client, "get_team_picks", fake_picks)
+
+    assert asyncio.run(planner_router._owned_squad_picks(10, 15)) is published[14]
+    assert asyncio.run(planner_router._owned_squad_picks(10, 16)) is published[16]
+
+
 def test_planner_requires_connected_team():
     response = asyncio.run(_get("/api/predictions/planner?horizon=3"))
 
@@ -1101,7 +1239,7 @@ def test_planner_requires_connected_team():
 
 
 def test_planner_rejects_unsupported_horizon_before_fetching_data():
-    response = asyncio.run(_get("/api/predictions/planner?team_id=5605168&horizon=4"))
+    response = asyncio.run(_get("/api/predictions/planner?team_id=1234567&horizon=4"))
 
     assert response.status_code == 400
     assert response.json()["detail"] == "horizon must be one of 3, 5, or 8"
@@ -1509,6 +1647,22 @@ def test_backtest_accuracy_uses_plain_english_model_names():
     assert "Random Forest Regressor" not in models
     assert "Ridge Regression" not in models
     assert "Naive baseline" not in models
+
+
+def test_evidence_tables_credit_one_model_as_squadmetric():
+    portfolio = get_production_portfolio().projections
+    assert portfolio.transfer_model == portfolio.captain_model
+
+    assert backtest_router._plain_model_name(portfolio.transfer_model) == "SquadMetric"
+    assert (
+        backtest_router._plain_strategy_name(f"{portfolio.captain_model} captain")
+        == "SquadMetric"
+    )
+    assert (
+        backtest_router._plain_model_name("Gradient Boosting Regressor")
+        == backtest_router._plain_strategy_name("Gradient Boosting Regressor captain")
+        == "Gradient boosting"
+    )
 
 
 @pytest.mark.requires_local_artifacts

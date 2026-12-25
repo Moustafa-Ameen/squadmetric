@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from copy import deepcopy
+import pickle
 from datetime import UTC, datetime
 from time import monotonic
 from typing import Any
@@ -15,6 +15,7 @@ from squadmetric.multi_gw_projection import (
     load_captain_model,
     load_planner_models,
     project_players,
+    recent_baselines,
 )
 from squadmetric.season_rules import (
     decision_bootstrap_hash,
@@ -26,8 +27,12 @@ PROJECTION_CACHE_SECONDS = 3600.0
 PROJECTION_CACHE_MAX_ENTRIES = 12
 _PROJECTION_CACHE: dict[
     tuple[str, int, int, str, str, str],
-    tuple[float, list[dict[str, Any]], dict[str, Any]],
+    tuple[float, bytes],
 ] = {}
+_PROJECTION_REQUESTS: dict[
+    tuple[str, int, int, str, str, str], asyncio.Task[bytes]
+] = {}
+_BASELINES_CACHE: dict[tuple[int, ...], dict[Any, dict[str, Any]]] = {}
 
 _PLAYER_PROJECTION_FIELDS = (
     "id",
@@ -223,20 +228,28 @@ async def live_projection_rows(
             projection_bootstrap_hash=projection_bootstrap_hash,
             projection_fixtures_hash=projection_fixtures_hash,
         )
-        return deepcopy(cached[1]), metadata
+        return pickle.loads(cached[1]), metadata
 
-    players = current_player_rows(bootstrap)
-    models = load_planner_models(model_name)
-    projected = project_players(
-        players,
-        fixtures,
-        bootstrap.get("teams", []),
-        start_gameweek,
-        horizon,
-        models=models,
-        history=data_service.serving_player_gw(),
-        captain_model=load_captain_model(),
-    )
+    # Projecting takes seconds, so it runs off the event loop and visitors who
+    # arrive together share one run.
+    request = _PROJECTION_REQUESTS.get(cache_key)
+    if request is None:
+        request = asyncio.create_task(
+            asyncio.to_thread(
+                _project,
+                bootstrap,
+                fixtures,
+                model_name=model_name,
+                start_gameweek=int(start_gameweek),
+                horizon=int(horizon),
+            )
+        )
+        _PROJECTION_REQUESTS[cache_key] = request
+    try:
+        projected = await request
+    finally:
+        if _PROJECTION_REQUESTS.get(cache_key) is request:
+            _PROJECTION_REQUESTS.pop(cache_key, None)
     metadata = _projection_metadata(
         bootstrap,
         fixtures,
@@ -251,7 +264,7 @@ async def live_projection_rows(
     now = monotonic()
     expired = [
         key
-        for key, (created_at, _, _) in _PROJECTION_CACHE.items()
+        for key, (created_at, _) in _PROJECTION_CACHE.items()
         if now - created_at >= PROJECTION_CACHE_SECONDS
     ]
     for key in expired:
@@ -262,16 +275,50 @@ async def live_projection_rows(
             key=lambda key: _PROJECTION_CACHE[key][0],
         )
         _PROJECTION_CACHE.pop(oldest_key, None)
-    _PROJECTION_CACHE[cache_key] = (
-        now,
-        deepcopy(projected),
-        deepcopy(metadata),
+    _PROJECTION_CACHE[cache_key] = (now, projected)
+    return pickle.loads(projected), metadata
+
+
+def _project(
+    bootstrap: dict[str, Any],
+    fixtures: list[dict[str, Any]],
+    *,
+    model_name: str,
+    start_gameweek: int,
+    horizon: int,
+) -> bytes:
+    """Project every player and return the rows pickled, so each caller gets a copy."""
+
+    return pickle.dumps(
+        project_players(
+            current_player_rows(bootstrap),
+            fixtures,
+            bootstrap.get("teams", []),
+            start_gameweek,
+            horizon,
+            models=load_planner_models(model_name),
+            baselines=_serving_baselines(),
+            captain_model=load_captain_model(),
+        ),
+        protocol=pickle.HIGHEST_PROTOCOL,
     )
-    return projected, metadata
+
+
+def _serving_baselines() -> dict[Any, dict[str, Any]]:
+    """Recent form per player. The files behind it only change with a deploy."""
+
+    version = data_service.serving_history_version()
+    baselines = _BASELINES_CACHE.get(version)
+    if baselines is None:
+        baselines = recent_baselines(data_service.serving_player_gw())
+        _BASELINES_CACHE.clear()
+        _BASELINES_CACHE[version] = baselines
+    return baselines
 
 
 def clear_projection_cache() -> None:
     _PROJECTION_CACHE.clear()
+    _BASELINES_CACHE.clear()
 
 
 def _projection_input_hashes(

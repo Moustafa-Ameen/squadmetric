@@ -1,9 +1,14 @@
+import asyncio
+import logging
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from api.live_projection_service import live_projection_rows
 from api.readiness import live_decision_context
 from api.routers import (
     backtest,
@@ -18,7 +23,35 @@ from api.routers import (
     review,
 )
 
-app = FastAPI(title="SquadMetric API")
+
+async def _warm_projections() -> None:
+    """Project once after a deploy, so the first visitor doesn't have to wait for it."""
+
+    portfolio = planner.ACTIVE_PORTFOLIO.projections
+    try:
+        for model_name, horizon in (
+            (portfolio.transfer_model, 3),
+            (portfolio.transfer_model, 8),
+            (portfolio.chip_model, 8),
+        ):
+            await live_projection_rows(model_name=model_name, horizon=horizon)
+    except Exception:
+        logging.exception("Could not prepare projections at start-up")
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    warming = (
+        asyncio.create_task(_warm_projections())
+        if os.getenv("FPL_WARM_ON_START") == "1"
+        else None
+    )
+    yield
+    if warming is not None:
+        warming.cancel()
+
+
+app = FastAPI(title="SquadMetric API", lifespan=_lifespan)
 
 allowed_origins = [
     origin.strip()

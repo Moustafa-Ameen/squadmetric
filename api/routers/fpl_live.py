@@ -5,13 +5,13 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api import fpl_client
-from api.chip_tracking import build_chip_status
+from api.chip_tracking import build_chip_expiry, build_chip_status
 from api.live_projection_service import live_projection_rows
 from api.manager_state import current_bank_value, infer_free_transfers
 from api.readiness import live_decision_context, require_live_artifacts
 from api.routers.fixtures import fixture_source_state
-from api.routers.predictions import BEST_MODEL
 from squadmetric.price_economics import live_pick_price
+from squadmetric.production_portfolio import get_production_portfolio
 from squadmetric.season_rules import build_season_rules, infer_season_from_bootstrap
 
 router = APIRouter(prefix="/api/fpl", tags=["fpl-live"])
@@ -118,6 +118,7 @@ async def season_state() -> dict[str, Any]:
         else "unavailable"
     )
     next_gw = _next_gameweek_from_bootstrap(bootstrap)
+    saved_copy_since = fpl_client.saved_copy_since()
     next_event = next(
         (event for event in bootstrap.get("events", []) if event.get("id") == next_gw),
         {},
@@ -148,6 +149,9 @@ async def season_state() -> dict[str, Any]:
         "data_freshness": {
             "fpl_api": "live" if bootstrap else "unavailable",
             "fixtures": fixture_state["freshness"],
+            "fpl_saved_copy_since": (
+                saved_copy_since.isoformat() if saved_copy_since else None
+            ),
         },
     }
 
@@ -240,7 +244,7 @@ async def _squad_rows(
     projected: list[dict[str, Any]] = []
     if include_projections:
         projected, _ = await live_projection_rows(
-            model_name=BEST_MODEL,
+            model_name=get_production_portfolio().projections.transfer_model,
             start_gameweek=gw,
             horizon=3,
         )
@@ -331,13 +335,15 @@ async def team_chips(team_id: int) -> dict[str, Any]:
         or _current_gameweek_from_bootstrap(bootstrap)
         or 1
     )
+    chip_status = build_chip_status(
+        bootstrap,
+        history,
+        current_gameweek,
+        season_state=season_state,
+    )
     return {
-        **build_chip_status(
-            bootstrap,
-            history,
-            current_gameweek,
-            season_state=season_state,
-        ),
+        **chip_status,
+        "expiry": build_chip_expiry(bootstrap, chip_status),
         "team_id": team_id,
         "fpl_api_season": _season_label_from_bootstrap(bootstrap),
         "fixture_season": fixture_state.get("season", "unknown"),

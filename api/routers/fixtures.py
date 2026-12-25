@@ -88,7 +88,7 @@ async def fixture_source_state(fixture_rows: list[dict[str, Any]] | None = None)
     if upcoming:
         return {
             "source": FPL_FIXTURE_SOURCE,
-            "season": _season_from_fpl_fixtures(upcoming),
+            "season": _season_from_fpl_fixtures(fixture_rows),
             "difficulty_source": FPL_DIFFICULTY_SOURCE,
             "freshness": "live",
             "next_kickoff": _first_kickoff(upcoming),
@@ -125,7 +125,7 @@ async def fixtures() -> list[dict[str, Any]]:
 
     source_meta = {
         "source": FPL_FIXTURE_SOURCE,
-        "season": _season_from_fpl_fixtures(upcoming),
+        "season": _season_from_fpl_fixtures(rows),
         "difficulty_source": FPL_DIFFICULTY_SOURCE,
     }
     return [
@@ -174,7 +174,7 @@ async def ticker(range: int = 8) -> list[dict[str, Any]]:  # noqa: A002
     source_meta = {
         "range": requested_range,
         "source": FPL_FIXTURE_SOURCE,
-        "season": _season_from_fpl_fixtures(upcoming),
+        "season": _season_from_fpl_fixtures(fixture_rows),
         "difficulty_source": FPL_DIFFICULTY_SOURCE,
     }
     next_gameweeks = sorted({fixture["event"] for fixture in upcoming})[:requested_range]

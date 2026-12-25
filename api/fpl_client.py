@@ -1,4 +1,6 @@
 import asyncio
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from time import monotonic
 from typing import Any
@@ -16,15 +18,30 @@ PICKS_CACHE_SECONDS = 60.0
 HISTORY_CACHE_SECONDS = 300.0
 TRANSFERS_CACHE_SECONDS = 60.0
 LIVE_GAMEWEEK_CACHE_SECONDS = 15.0
+RESOURCE_CACHE_MAX_ENTRIES = 500
+SAVED_COPY_MAX_AGE_SECONDS = 6 * 3600.0
+SAVED_COPY_RETRY_SECONDS = 30.0
+BOOTSTRAP_PATH = "bootstrap-static/"
+FIXTURES_PATH = "fixtures/"
 ARTIFACT_MANIFEST_PATH = (
     Path(__file__).resolve().parents[1]
     / "data"
     / "processed"
     / "current_artifact_manifest.json"
 )
-_BOOTSTRAP_CACHE: tuple[float, int | None, dict[str, Any]] | None = None
-_FIXTURES_CACHE: tuple[float, int | None, list[dict[str, Any]]] | None = None
-_RESOURCE_CACHE: dict[str, tuple[float, Any]] = {}
+
+
+@dataclass
+class _SavedCopy:
+    payload: Any
+    version: int | None
+    saved_at: float
+    fetched_at: datetime
+    # Set while FPL is not answering: the copy is served until this time.
+    retry_at: float = 0.0
+
+
+_RESOURCE_CACHE: dict[str, _SavedCopy] = {}
 _RESOURCE_REQUESTS: dict[str, asyncio.Task[Any]] = {}
 
 
@@ -62,18 +79,25 @@ async def _get(path: str) -> Any:
         ) from exc
 
     try:
-        return response.json()
+        payload = response.json()
+        if not isinstance(payload, dict | list):
+            raise ValueError("FPL returned a message instead of data")
     except ValueError as exc:
         raise HTTPException(
             status_code=503,
             detail={"code": "fpl_api_unavailable", "message": UNAVAILABLE_MESSAGE},
         ) from exc
+    return payload
 
 
-async def _cached_get(path: str, *, ttl_seconds: float) -> Any:
-    cached = _RESOURCE_CACHE.get(path)
-    if cached is not None and monotonic() - cached[0] < ttl_seconds:
-        return cached[1]
+async def _cached_get(path: str, *, ttl_seconds: float, version: int | None = None) -> Any:
+    saved = _RESOURCE_CACHE.get(path)
+    now = monotonic()
+    if saved is not None and (
+        now < saved.retry_at
+        or (saved.version == version and now - saved.saved_at < ttl_seconds)
+    ):
+        return saved.payload
 
     request = _RESOURCE_REQUESTS.get(path)
     if request is None:
@@ -82,50 +106,55 @@ async def _cached_get(path: str, *, ttl_seconds: float) -> Any:
 
     try:
         payload = await request
+    except HTTPException as exc:
+        # A short FPL outage should not take every page down with it.
+        if (
+            exc.status_code != 503
+            or saved is None
+            or now - saved.saved_at > SAVED_COPY_MAX_AGE_SECONDS
+        ):
+            raise
+        saved.retry_at = monotonic() + SAVED_COPY_RETRY_SECONDS
+        return saved.payload
     finally:
         if _RESOURCE_REQUESTS.get(path) is request:
             _RESOURCE_REQUESTS.pop(path, None)
 
-    _RESOURCE_CACHE[path] = (monotonic(), payload)
+    # Re-adding moves the entry to the end, so the first one is always the oldest.
+    _RESOURCE_CACHE.pop(path, None)
+    _RESOURCE_CACHE[path] = _SavedCopy(payload, version, monotonic(), datetime.now(UTC))
+    while len(_RESOURCE_CACHE) > RESOURCE_CACHE_MAX_ENTRIES:
+        _RESOURCE_CACHE.pop(next(iter(_RESOURCE_CACHE)))
     return payload
+
+
+def saved_copy_since() -> datetime | None:
+    """When the shared FPL data was fetched, if FPL has stopped answering since."""
+
+    return min(
+        (
+            saved.fetched_at
+            for path in (BOOTSTRAP_PATH, FIXTURES_PATH)
+            if (saved := _RESOURCE_CACHE.get(path)) is not None and saved.retry_at
+        ),
+        default=None,
+    )
 
 
 async def get_bootstrap() -> dict[str, Any]:
-    global _BOOTSTRAP_CACHE
-    manifest_mtime = _artifact_manifest_mtime_ns()
-    if (
-        _BOOTSTRAP_CACHE is not None
-        and monotonic() - _BOOTSTRAP_CACHE[0] < BOOTSTRAP_CACHE_SECONDS
-        and _BOOTSTRAP_CACHE[1] == manifest_mtime
-    ):
-        return _BOOTSTRAP_CACHE[2]
-    payload = await _get("bootstrap-static/")
-    _BOOTSTRAP_CACHE = (monotonic(), manifest_mtime, payload)
-    return payload
-
-
-def clear_bootstrap_cache() -> None:
-    global _BOOTSTRAP_CACHE
-    _BOOTSTRAP_CACHE = None
+    return await _cached_get(
+        BOOTSTRAP_PATH,
+        ttl_seconds=BOOTSTRAP_CACHE_SECONDS,
+        version=_artifact_manifest_mtime_ns(),
+    )
 
 
 async def get_fixtures() -> list[dict[str, Any]]:
-    global _FIXTURES_CACHE
-    manifest_mtime = _artifact_manifest_mtime_ns()
-    if (
-        _FIXTURES_CACHE is not None
-        and monotonic() - _FIXTURES_CACHE[0] < FIXTURES_CACHE_SECONDS
-        and _FIXTURES_CACHE[1] == manifest_mtime
-    ):
-        return _FIXTURES_CACHE[2]
-    payload = await _get("fixtures/")
-    _FIXTURES_CACHE = (monotonic(), manifest_mtime, payload)
-    return payload
-
-
-def clear_fixtures_cache() -> None:
-    global _FIXTURES_CACHE
-    _FIXTURES_CACHE = None
+    return await _cached_get(
+        FIXTURES_PATH,
+        ttl_seconds=FIXTURES_CACHE_SECONDS,
+        version=_artifact_manifest_mtime_ns(),
+    )
 
 
 async def get_team(team_id: int) -> dict[str, Any]:

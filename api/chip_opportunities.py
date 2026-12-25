@@ -6,6 +6,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
+LAST_GAMEWEEK = 38
 CHIP_LABELS = {
     "3xc": "Triple Captain",
     "bboost": "Bench Boost",
@@ -42,20 +43,55 @@ def build_chip_opportunities(
             for player in projected_players
             for projection in player.get("projections", [])
             if projection.get("gameweek") is not None
+            and int(projection["gameweek"]) <= LAST_GAMEWEEK
         }
     )
-    return [
-        _triple_captain_opportunity(
-            projected_players,
-            raw_by_id,
-            team_by_id,
-            defence,
-            weeks,
-        ),
-        _bench_boost_opportunity(projected_players, raw_by_id, weeks),
-        _free_hit_opportunity(fixtures, team_by_id, weeks),
-        _wildcard_opportunity(fixtures, projected_players, team_by_id, weeks),
+
+    def rank(chip_type: str, candidate_weeks: Sequence[int]) -> dict[str, Any]:
+        if chip_type == "3xc":
+            return _triple_captain_opportunity(
+                projected_players, raw_by_id, team_by_id, defence, candidate_weeks
+            )
+        if chip_type == "bboost":
+            return _bench_boost_opportunity(projected_players, raw_by_id, candidate_weeks)
+        if chip_type == "freehit":
+            return _free_hit_opportunity(fixtures, team_by_id, candidate_weeks)
+        return _wildcard_opportunity(
+            fixtures, projected_players, team_by_id, candidate_weeks
+        )
+
+    output = []
+    for chip_type in ("3xc", "bboost", "freehit", "wildcard"):
+        opportunity = rank(chip_type, weeks)
+        stop_event = _current_chip_stop(bootstrap, chip_type, target_gameweek)
+        best_week = opportunity["recommended_gameweek"]
+        opportunity["before_expiry"] = None
+        # A later window belongs to the next chip set, so the best window for the
+        # chip that expires first has to be ranked on its own.
+        if stop_event is not None and best_week is not None and best_week > stop_event:
+            earlier = rank(chip_type, [week for week in weeks if week <= stop_event])
+            opportunity["before_expiry"] = {
+                "last_gameweek": stop_event,
+                "candidate": earlier["primary_candidate"],
+            }
+        output.append(opportunity)
+    return output
+
+
+def _current_chip_stop(
+    bootstrap: Mapping[str, Any], chip_type: str, gameweek: int
+) -> int | None:
+    """Last Gameweek for the chip slot of this type that is open right now."""
+
+    stops = [
+        stop
+        for chip in bootstrap.get("chips", [])
+        if str(chip.get("name") or "") == chip_type
+        and (start := _integer(chip.get("start_event"))) is not None
+        and (stop := _integer(chip.get("stop_event"))) is not None
+        and start <= gameweek <= stop
     ]
+    return min(stops, default=None)
 
 
 def _triple_captain_opportunity(
