@@ -60,6 +60,7 @@ class PlannedGameweek:
     bank_after: float
     free_transfers_before: int
     free_transfers_after: int
+    chip: str | None = None
 
 
 @dataclass(frozen=True)
@@ -568,6 +569,12 @@ class DeterministicBeamPlanner:
         elif chip is not None and chip.name == "assistant_manager":
             chip_value = _assistant_manager_expected_points(chip_predictions) or 0.0
         expected_points = base_value + chip_value
+        if chip is not None and chip_predictions is not predictions:
+            # The chip model decides what the chip adds. The squad itself keeps the
+            # transfer model's value, so a chip week is comparable with a normal week.
+            chip_gain = expected_points - no_chip_value
+            no_chip_value = _fast_gameweek_value(after_transfer, transfer_projection)[0]
+            expected_points = no_chip_value + chip_gain
         if is_first_action:
             future_squads = (
                 retained_squad
@@ -687,6 +694,7 @@ class DeterministicBeamPlanner:
             bank_after=round(float(bank_after), 1),
             free_transfers_before=int(state.free_transfers),
             free_transfers_after=int(next_ft),
+            chip=chip.name if chip is not None else None,
         )
         first_action = state.first_action or BeamAction(
             transfer_plan=transfer_plan,
