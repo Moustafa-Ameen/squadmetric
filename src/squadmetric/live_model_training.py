@@ -12,6 +12,7 @@ from typing import Any
 import joblib
 import pandas as pd
 
+from squadmetric.opponent_strength import PLAYER_VENUE, require_player_venue
 from squadmetric.season_rules import canonical_json
 from squadmetric.step4_models import (
     BASE_FEATURE_COLUMNS,
@@ -50,6 +51,7 @@ class LiveModelMetadata:
     finalized_current_season_gameweeks: list[int]
     finalized_current_season_rows: int
     finalized_current_season_hash: str | None
+    opponent_strength_venue: str
 
 
 def _sha256(path: Path) -> str:
@@ -164,6 +166,7 @@ def train_live_models(
 
     training = pd.concat([history, current], ignore_index=True, sort=False)
     training = training.dropna(subset=["next_gameweek_points"]).copy()
+    require_player_venue(training)
     training["opponent_strength"] = to_model_opponent_strength(training["opponent_strength"])
     training_seasons = sorted(training["season"].astype(str).unique().tolist())
     if not training_seasons:
@@ -233,6 +236,7 @@ def train_live_models(
             if not current.empty
             else None
         ),
+        opponent_strength_venue=PLAYER_VENUE,
     )
     metadata_path = output_dir / LIVE_MODEL_METADATA_PATH.name
     metadata_path.write_text(

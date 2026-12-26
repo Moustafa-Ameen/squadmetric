@@ -123,8 +123,7 @@ def add_point_in_time_opponent_strength(players: pd.DataFrame) -> pd.DataFrame:
         )
 
     def rating(season: str, gameweek: int, opponent: str, venue: str) -> float:
-        # A player at home meets the opponent's away rating; the snapshot key is the
-        # player's venue, matching how the original column was built.
+        # Both the snapshot and the original column are keyed by the player's venue.
         index = season_order.index(season)
         prior_season = season_order[index - 1] if index else None
         if prior_season is None:

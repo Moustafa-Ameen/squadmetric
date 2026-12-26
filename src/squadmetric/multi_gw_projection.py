@@ -26,6 +26,7 @@ from squadmetric.live_model_training import (
     LIVE_RIDGE_MODEL_PATH,
     model_opponent_strength,
 )
+from squadmetric.opponent_strength import opponent_rating_key
 from squadmetric.scoring_regime_adjustment import bps_v2_adjustment
 from squadmetric.set_piece_intelligence import (
     SetPieceContext,
@@ -477,7 +478,7 @@ def _fixtures_for_player(
             opponent_id = fixture.get("team_a")
             opponent = team_by_id.get(opponent_id, {})
             raw_strength = fixture.get(
-                "opponent_strength", opponent.get("strength_overall_away")
+                "opponent_strength", opponent.get(opponent_rating_key(True))
             )
             rows.append(
                 {
@@ -494,7 +495,7 @@ def _fixtures_for_player(
             opponent_id = fixture.get("team_h")
             opponent = team_by_id.get(opponent_id, {})
             raw_strength = fixture.get(
-                "opponent_strength", opponent.get("strength_overall_home")
+                "opponent_strength", opponent.get(opponent_rating_key(False))
             )
             rows.append(
                 {
