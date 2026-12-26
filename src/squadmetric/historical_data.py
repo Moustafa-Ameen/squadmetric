@@ -8,6 +8,7 @@ from squadmetric.component_features import (
     COMPONENT_LAG_FEATURES,
     COMPONENT_TARGET_COLUMNS,
 )
+from squadmetric.opponent_strength import PLAYER_VENUE, VENUE_COLUMN, opponent_rating_key
 from squadmetric.season_rules import historical_regime
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -50,7 +51,8 @@ RELEVANT_COLUMN_EXPLANATIONS = {
     "position": "FPL position abbreviation such as GK, DEF, MID, or FWD.",
     "team": "Player's team in that gameweek.",
     "opponent_team": "Opponent team name mapped from the opponent_team id.",
-    "opponent_strength": "Opponent overall strength for the venue they are playing in.",
+    "opponent_strength": "FPL's overall rating of the opponent for a side at the player's venue.",
+    VENUE_COLUMN: "Whose venue picks the opponent rating. Always the player's.",
     "home_or_away": "H if the player is at home, A if away.",
     "selected_by_percent": (
         "Estimated ownership percentage for the raw gameweek snapshot; retained for analysis, "
@@ -360,11 +362,8 @@ def build_historical_player_gameweeks(gameweeks: pd.DataFrame, teams: pd.DataFra
     merged["feature_cutoff_gameweek"] = merged["gameweek"] - 1
     merged["price"] = merged["value"] / 10
     merged["home_or_away"] = merged["was_home"].map({True: "H", False: "A"})
-    merged["opponent_strength"] = merged.apply(
-        lambda row: row["strength_overall_away"]
-        if row["was_home"]
-        else row["strength_overall_home"],
-        axis=1,
+    merged["opponent_strength"] = merged[opponent_rating_key(True)].where(
+        merged["was_home"], merged[opponent_rating_key(False)]
     )
     # These are required for chip-era scoring context.  Historical exports
     # predating score retention stay explicitly missing rather than becoming
@@ -416,6 +415,7 @@ def build_historical_player_gameweeks(gameweeks: pd.DataFrame, teams: pd.DataFra
     fixture_rows = merged[columns].copy()
     clean = aggregate_fixture_rows_to_gameweeks(fixture_rows)
     clean = add_rolling_features(clean)
+    clean[VENUE_COLUMN] = PLAYER_VENUE
     market_group = clean.sort_values(["season", "player_id", "gameweek"]).groupby(
         ["season", "player_id"], group_keys=False
     )
@@ -446,6 +446,7 @@ def build_historical_player_gameweeks(gameweeks: pd.DataFrame, teams: pd.DataFra
         "team",
         "opponent_team",
         "opponent_strength",
+        VENUE_COLUMN,
         "home_or_away",
         "team_goals",
         "opponent_goals",

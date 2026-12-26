@@ -12,6 +12,7 @@ from squadmetric.live_model_training import (
     to_model_opponent_strength,
     train_live_models,
 )
+from squadmetric.opponent_strength import PLAYER_VENUE, VENUE_COLUMN
 from squadmetric.post_gameweek_refresh import (
     build_finalized_gameweek_rows,
     finalized_gameweeks,
@@ -133,6 +134,7 @@ def _training_rows(season: str, count: int, *, finalized: bool = False) -> pd.Da
             "minutes_last_3": float((index % 4) * 90),
             "points_last_3": float(index % 30),
             "opponent_strength": float(900 + index % 200),
+            VENUE_COLUMN: PLAYER_VENUE,
             "selected_by_percent_before_deadline": float(index % 50),
             "market_snapshot_available": 1,
             "player_id": index + 1,
@@ -143,6 +145,18 @@ def _training_rows(season: str, count: int, *, finalized: bool = False) -> pd.Da
             row.update(official_finished=True, official_data_checked=True)
         rows.append(row)
     return pd.DataFrame(rows)
+
+
+def test_finalized_rows_store_the_opponent_rating_for_the_players_venue():
+    # Team N is rated 1000 + N by its hosts and 900 + N by its visitors.
+    _, _, fixtures, _ = _payloads()
+    rows = _rows().set_index("player_id")
+    for fixture in fixtures:
+        home, away = int(fixture["team_h"]), int(fixture["team_a"])
+        # Player IDs 1-20 belong to the team with the same ID.
+        assert rows.loc[home, "opponent_strength"] == 1000 + away
+        assert rows.loc[away, "opponent_strength"] == 900 + home
+    assert rows[VENUE_COLUMN].eq(PLAYER_VENUE).all()
 
 
 def test_opponent_strength_conversion_matches_serving_and_keeps_old_scale():

@@ -3,27 +3,27 @@
     "captain": {
       "class": "sklearn.pipeline.Pipeline",
       "path": "live_2026_27_captain_points.joblib",
-      "sha256": "04ccbc85f8daae8d04c3ecf3f7b726d569a6375c07abf581d8c195d9a6465807"
+      "sha256": "0e862b7bbbac223831b75e8c77fc1616c305a4fe88a81078e39eaf07c555b4d4"
     },
     "gradient": {
       "class": "sklearn.pipeline.Pipeline",
       "path": "live_2026_27_gradient_points.joblib",
-      "sha256": "6f83b264b233671dd67209644732936494dd98f746b49196690c0e6efcd8ce30"
+      "sha256": "2b5c018f654a8ab5cfc335689d91dac46c49c3c168a633afbbc0f5ff0c86d041"
     },
     "minutes_band": {
       "class": "squadmetric.minutes_model.MinutesBandConditionalModel",
       "path": "live_2026_27_minutes_band.joblib",
-      "sha256": "d3cff04868b3f87949281a8e8861a6c8523616e9073c6eae4881455b621fee05"
+      "sha256": "f3bdec3f408578b763126edf4da9c5a0cc0fbf487390b4af3144d68c95faf39f"
     },
     "minutes_binary": {
       "class": "sklearn.pipeline.Pipeline",
       "path": "live_2026_27_minutes_binary.joblib",
-      "sha256": "7fd85383f472b11c9cf54df5ce6b678501d66dc77b5bcd99a4442a4f75f5c16e"
+      "sha256": "29e7a97289126032602aaa604d73f57f3d994b7adcaf4b44a24a00f7ebedb3a8"
     },
     "ridge": {
       "class": "sklearn.pipeline.Pipeline",
       "path": "live_2026_27_ridge_points.joblib",
-      "sha256": "59f7d77f6146460c70e43bf4e54270dcc9876ab96132e078968ee372727c2818"
+      "sha256": "f2bf4cd6cadefb768a6d14c42bf17280bc3914e978f89f7999b31d4a2d68da88"
     }
   },
   "feature_columns": [
@@ -54,9 +54,10 @@
     15,
     16
   ],
-  "finalized_current_season_hash": "92946c2d07381f118cb5f1a862d2f1ff657d58a0f06eaa12c1414f8f986b8ee1",
+  "finalized_current_season_hash": "8a35e3a6edf034948d7af259f09f4cf4d10ade06baed3d9ffc149447540fa011",
   "finalized_current_season_rows": 10549,
   "generated_at": "2026-12-22T15:12:48.084021Z",
+  "opponent_strength_venue": "player",
   "schema_version": "live-models-v2-finalized-current-season",
   "target_season": "2026-27",
   "training_rows": 95860,

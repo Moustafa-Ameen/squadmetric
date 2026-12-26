@@ -200,7 +200,46 @@ replays with that one change:
 - The change is kept because it is correct, not for its score: 73 points over three
   seasons is within path noise.
 - 2025/26 no longer clears its top 1% cutoff (about 2,296-2,319), and one of its eight
-  chips expired unused. Public evidence now uses the "after" column.
+  chips expired unused. Public evidence used the "after" column until the venue fix below.
+
+### Opponent rated for the right venue (December 2026)
+
+FPL names a team's ratings from the side of whoever faces it, so a player at home meets
+the opponent's `strength_overall_home`. Training, the weekly refresh, live forecasts and
+the point-in-time replays all used the other rating. FPL's own 2026/27 difficulty equals
+the corrected rating in 380 of 380 fixtures for each side, against 228 before. In
+completed seasons the corrected ratings also fit results better: the rating gap
+correlates 0.53, 0.50 and 0.46 with goal difference, up from 0.47, 0.47 and 0.39.
+
+Forecasts did not get measurably better. Walk-forward error (RMSE), fitted only on
+earlier Gameweeks (boosting refitted every four), with a paired bootstrap over Gameweeks:
+
+| Model | Test Gameweeks | Before | After | Change (5-95%) |
+|---|---|---:|---:|---|
+| Ridge | 2024/25 and 2025/26, fair ratings | 2.0121 | 2.0121 | 0.000 (-0.001 to 0.001) |
+| Captain Ridge | same | 1.9896 | 1.9896 | 0.000 (-0.001 to 0.001) |
+| Gradient boosting | same | 1.9993 | 1.9999 | +0.001 (-0.002 to 0.003) |
+| Ridge | 2026/27 GW2-16, as served | 2.1234 | 2.1237 | 0.000 (-0.002 to 0.003) |
+
+Replays, where unchanged code first reproduced the published 2,191 and 2,283 exactly:
+
+| Season | Timed chips, before | Timed chips, after | Change (bootstrap 5-95%) | No chips, before | No chips, after | Gain over no chips (bootstrap 5-95%) |
+|---|---:|---:|---:|---:|---:|---:|
+| 2023/24 | 2,191 | 2,153 | -38 (-152 to 75) | 2,142 | 2,150 | 3 (-99 to 106) |
+| 2024/25 | 2,467 | 2,510 | +43 (-42 to 124) | 2,275 | 2,393 | 117 (28 to 208) |
+| 2025/26 | 2,283 | 2,212 | -71 (-192 to 45) | 2,051 | 2,009 | 203 (62 to 350) |
+
+- The change is kept because it is correct. The rule was set before the replays ran:
+  accuracy decides, and a replay loss counts only if it is clear of noise. The
+  three-season total fell by 66 points (-254 to 114), which is not.
+- Weaker evidence than before: timed chips now only tie with no chips in 2023/24, the
+  season held back to check the chip rules, and 2025/26 is further below its cutoff.
+  2024/25 is level with its approximate cutoff (2,504-2,508), well within noise.
+- The accuracy, captain and top-10 tables were rebuilt. Ridge's adjusted error is 0.934
+  (was 0.935) and its captains score 470 (was 468), but its raw error of 1.054 (was
+  1.049) is now just behind the form average (1.051).
+- Tables record which rule they follow. An old completed-season table converts itself
+  when loaded, and training refuses to mix the two meanings.
 
 ## Consumer tournament ledger
 

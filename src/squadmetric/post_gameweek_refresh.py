@@ -41,6 +41,7 @@ from squadmetric.live_model_training import (
     LIVE_RIDGE_MODEL_PATH,
     train_live_models,
 )
+from squadmetric.opponent_strength import PLAYER_VENUE, VENUE_COLUMN, opponent_rating_key
 from squadmetric.refresh_current_season import (
     AVAILABILITY_EVENTS_PATH,
     BOOTSTRAP_PATH,
@@ -189,8 +190,9 @@ def build_finalized_gameweek_rows(
             opponent = teams.get(opponent_id)
             if opponent is None:
                 raise ValueError(f"Pre-deadline snapshot is missing team {opponent_id}")
-            strength_key = "strength_overall_away" if was_home else "strength_overall_home"
-            opponent_strengths.append(float(opponent.get(strength_key) or 0.0))
+            opponent_strengths.append(
+                float(opponent.get(opponent_rating_key(was_home)) or 0.0)
+            )
             venues.append("H" if was_home else "A")
         player_prior = (
             prior.iloc[0:0]
@@ -223,6 +225,7 @@ def build_finalized_gameweek_rows(
                 if not previous.empty
                 else 0.0,
                 "opponent_strength": float(sum(opponent_strengths) / len(opponent_strengths)),
+                VENUE_COLUMN: PLAYER_VENUE,
                 "selected_by_percent_before_deadline": float(
                     player.get("selected_by_percent") or 0.0
                 ),

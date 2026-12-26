@@ -22,6 +22,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from squadmetric.minutes_model import MinutesBandConditionalModel
+from squadmetric.opponent_strength import use_player_venue
 from squadmetric.season_rules import historical_regime
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -100,6 +101,8 @@ def minutes_band(minutes: pd.Series | np.ndarray) -> np.ndarray:
 
 def load_historical_player_gameweeks(path: Path = HISTORICAL_PLAYER_GW_PATH) -> pd.DataFrame:
     players = pd.read_csv(path)
+    if "opponent_strength" in players.columns:
+        players = use_player_venue(players)
     if "bps_rule_version" not in players.columns and "season" in players.columns:
         players["bps_rule_version"] = players["season"].map(
             lambda season: historical_regime(str(season))["bps_rule_version"]

@@ -241,12 +241,12 @@ def test_multi_season_baseline_reproduces_identity_safe_no_chip_totals():
     comparison = result.comparison.set_index(["season", "strategy_name"])
 
     expected = {
-        ("2023-24", "no-transfers"): (772.0, 669.0),
+        ("2023-24", "no-transfers"): (770.0, 665.0),
         # Transfer totals use FPL selling value: half of price-rise profit,
         # rounded down to GBP 0.1m, with price losses realised in full.
-        ("2023-24", "deterministic-single-transfer"): (2201.0, 1992.0),
-        ("2024-25", "no-transfers"): (2174.0, 1963.0),
-        ("2024-25", "deterministic-single-transfer"): (2298.0, 2080.0),
+        ("2023-24", "deterministic-single-transfer"): (2365.0, 2163.0),
+        ("2024-25", "no-transfers"): (2166.0, 1947.0),
+        ("2024-25", "deterministic-single-transfer"): (2261.0, 2040.0),
     }
     for key, (hindsight, realistic) in expected.items():
         row = comparison.loc[key]

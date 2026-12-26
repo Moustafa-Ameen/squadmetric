@@ -22,7 +22,7 @@
   <img alt="Python 3.13" src="https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white" />
   <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white" />
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-live-009688?logo=fastapi&logoColor=white" />
-  <img alt="Backend tests" src="https://img.shields.io/badge/pytest-395%20passing-22c55e" />
+  <img alt="Backend tests" src="https://img.shields.io/badge/pytest-404%20passing-22c55e" />
   <img alt="Browser tests" src="https://img.shields.io/badge/browser%20tests-72%20passing-8b5cf6" />
 </p>
 
@@ -37,7 +37,7 @@
 </p>
 
 > [!IMPORTANT]
-> SquadMetric **aims high but does not promise a top-1% finish**, and its season replays have not reached one. It recommends transfers, captaincy, bench order, and chips, but it never logs into FPL or executes an action automatically.
+> SquadMetric **aims high but does not promise a top-1% finish**, and none of its season replays has clearly reached one. It recommends transfers, captaincy, bench order, and chips, but it never logs into FPL or executes an action automatically.
 
 ## Why SquadMetric
 
@@ -69,19 +69,19 @@ These are simulated replays of three completed seasons, not real FPL teams. They
 
 | Season | SquadMetric | Same planner, no chips | Official average manager | Above average | Top 1% cutoff |
 |---|---:|---:|---:|---:|---:|
-| 2023/24 | 2,191 | 2,142 | 2,003 | +188 | Not available |
-| 2024/25 | 2,467 | 2,275 | 2,008 | +459 | About 2,504–2,508 |
-| 2025/26 | 2,283 | 2,051 | 1,895 | +388 | About 2,296–2,319 |
+| 2023/24 | 2,153 | 2,150 | 2,003 | +150 | Not available |
+| 2024/25 | 2,510 | 2,393 | 2,008 | +502 | About 2,504–2,508 |
+| 2025/26 | 2,212 | 2,009 | 1,895 | +317 | About 2,296–2,319 |
 
 What these numbers do and do not show:
 
 - **Against the average manager:** the planner finished ahead in all three seasons, but the average includes casual and inactive teams.
-- **Against the top 1%:** 2024/25 and 2025/26 both fall short of the cutoff, and no cutoff was found for 2023/24.
-- **Against no chips:** the SquadMetric column adds timed chips and captain and double-Gameweek changes. It finished 49, 192, and 232 points ahead. The gains in 2024/25 and 2025/26 are clear of chance, but those seasons helped set the chip rules. The 2023/24 gain, from the season held back to check them, is not.
+- **Against the top 1%:** 2024/25 finished level with the approximate cutoff, a margin far smaller than the noise described below. 2025/26 falls short, and no cutoff was found for 2023/24.
+- **Against no chips:** the SquadMetric column adds timed chips and captain and double-Gameweek changes. It finished 3, 117, and 203 points ahead. The gains in 2024/25 and 2025/26 are clear of chance, but those seasons helped set the chip rules. 2023/24, the season held back to check them, is a tie.
 - **Reliability:** these seasons helped choose the model, so the results may be flattering. Small input changes moved single seasons by more than 100 points, so treat each figure as approximate.
 - **Live results:** none of this is proven on real Gameweeks yet. The seven saved plans scored so far finished 6 points ahead of making no move, which is too little to judge. The simulations also lack live injury news.
 
-An audit found that earlier replays had used end-of-season opponent ratings, which reveal how each team's season turned out. These results rebuild those ratings from earlier results only, and they replace higher and lower figures published before. A later planner fix, which stopped chip weeks and normal weeks being scored on different scales, moved the three seasons by +45, +114, and −86 points. See [docs/decision-history.md](docs/decision-history.md).
+An audit found that earlier replays had used end-of-season opponent ratings, which reveal how each team's season turned out. These results rebuild those ratings from earlier results only, and they replace higher and lower figures published before. A later planner fix, which stopped chip weeks and normal weeks being scored on different scales, moved the three seasons by +45, +114, and −86 points. The latest fix, which uses the opponent's rating for the right venue, moved them by −38, +43, and −71 points and left forecast accuracy unchanged. See [docs/decision-history.md](docs/decision-history.md).
 
 ## Features
 
@@ -403,7 +403,7 @@ Current verified baseline:
 
 | Gate | Result |
 |---|---:|
-| Python tests | 395 passing (26 need local data, so GitHub runs 369) |
+| Python tests | 404 passing (26 need local data, so GitHub runs 378) |
 | Frontend unit tests | 51 passing |
 | Desktop/mobile browser tests | 72 passing, 2 skipped |
 | Ruff, ESLint, TypeScript | Clean |
