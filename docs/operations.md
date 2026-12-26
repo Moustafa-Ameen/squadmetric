@@ -102,8 +102,9 @@ The search evaluates linked same-deadline packages, net points after hits, a
 time-decayed future, the option value of a saved free transfer, bank remaining,
 and priority replacement of confirmed non-players. A package may therefore include
 a downgrade that releases cash for a second upgrade. Future steps are planning
-directions only and are recalculated at every deadline. Personalized chip calls
-remain disabled; the Chip Guide reports general fixture opportunities instead.
+directions only and are recalculated at every deadline. Personalized chip calls are
+on and labelled experimental. The Chip Guide reports general fixture opportunities,
+and both pages warn when unused chips are about to expire.
 
 The primary outcome metric is realized net points versus the frozen legal
 no-action branch. Supporting checks are transfer and captain regret, top-player

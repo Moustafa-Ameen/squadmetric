@@ -4,10 +4,10 @@
   "seasons": [
     {
       "season": "2023-24",
-      "squadmetric_points": 2146,
+      "squadmetric_points": 2191,
       "no_chip_points": 2142,
       "average_manager_points": 2003,
-      "difference": 143,
+      "difference": 188,
       "gameweeks_ahead": 22,
       "gameweeks_level": 1,
       "gameweeks_behind": 15,
@@ -23,7 +23,7 @@
           "chip": "wildcard"
         },
         {
-          "gameweek": 22,
+          "gameweek": 20,
           "chip": "wildcard"
         },
         {
@@ -31,11 +31,11 @@
           "chip": "bboost"
         },
         {
-          "gameweek": 35,
+          "gameweek": 28,
           "chip": "3xc"
         }
       ],
-      "points_directly_from_chips": 85,
+      "points_directly_from_chips": 33,
       "top_one_percent_cutoff": null,
       "gameweek_points": [
         20,
@@ -57,25 +57,25 @@
         39,
         58,
         27,
-        66,
-        27,
+        49,
+        44,
+        59,
         68,
-        51,
-        43,
-        95,
-        63,
-        70,
-        32,
+        57,
+        107,
+        72,
+        68,
+        35,
         12,
-        64,
-        54,
-        37,
-        77,
+        58,
+        56,
+        63,
+        74,
         93,
-        67,
-        99,
-        102,
-        70
+        59,
+        101,
+        117,
+        43
       ],
       "gameweek_average_manager_points": [
         64,
@@ -120,10 +120,10 @@
       "average_manager_source": "https://web.archive.org/web/20240528000001id_/https://fantasy.premierleague.com/api/bootstrap-static/",
       "simulation": {
         "preset": "pit-timed-chips",
-        "simulation_key": "54aa75f983f4d31d",
-        "run_id": "8a9c69fe28a64f6a93a4aa2df162a4b7",
-        "commit_hash": "80721148b3ab06a9d23472b14fb9e57e50927b90",
-        "generated_at": "2026-11-04T15:36:26.702931Z"
+        "simulation_key": "ffb0edc70d57892e",
+        "run_id": "bc3f78873c964cc7aa40eb9ffa8fd0ee",
+        "commit_hash": "a467e4fa1a765e945b4bf838c9d17103d6ac2f40",
+        "generated_at": "2026-12-25T23:39:02.439772Z"
       },
       "no_chip": {
         "transfers": 44,
@@ -179,23 +179,23 @@
     },
     {
       "season": "2024-25",
-      "squadmetric_points": 2353,
+      "squadmetric_points": 2467,
       "no_chip_points": 2275,
       "average_manager_points": 2008,
-      "difference": 345,
-      "gameweeks_ahead": 28,
+      "difference": 459,
+      "gameweeks_ahead": 32,
       "gameweeks_level": 1,
-      "gameweeks_behind": 9,
-      "transfers": 39,
-      "hit_cost": 8,
+      "gameweeks_behind": 5,
+      "transfers": 42,
+      "hit_cost": 20,
       "chips": [
         {
           "gameweek": 2,
           "chip": "wildcard"
         },
         {
-          "gameweek": 23,
-          "chip": "wildcard"
+          "gameweek": 15,
+          "chip": "freehit"
         },
         {
           "gameweek": 24,
@@ -207,10 +207,10 @@
         },
         {
           "gameweek": 29,
-          "chip": "freehit"
+          "chip": "wildcard"
         }
       ],
-      "points_directly_from_chips": 67,
+      "points_directly_from_chips": 77,
       "top_one_percent_cutoff": {
         "low": 2504,
         "high": 2508
@@ -223,37 +223,37 @@
         77,
         62,
         36,
-        34,
-        54,
-        36,
-        43,
-        75,
-        76,
-        86,
-        66,
-        56,
-        87,
-        69,
-        71,
-        78,
-        50,
-        55,
-        66,
-        93,
-        79,
-        67,
-        55,
-        33,
-        70,
-        46,
-        18,
-        93,
-        75,
+        38,
         59,
-        63,
         36,
-        53,
-        65
+        54,
+        60,
+        68,
+        94,
+        76,
+        66,
+        92,
+        73,
+        80,
+        76,
+        64,
+        54,
+        73,
+        140,
+        106,
+        79,
+        57,
+        52,
+        69,
+        46,
+        27,
+        65,
+        67,
+        61,
+        51,
+        34,
+        45,
+        59
       ],
       "gameweek_average_manager_points": [
         57,
@@ -298,10 +298,10 @@
       "average_manager_source": "https://web.archive.org/web/20250528192806id_/https://fantasy.premierleague.com/api/bootstrap-static/",
       "simulation": {
         "preset": "pit-timed-chips",
-        "simulation_key": "54aa75f983f4d31d",
-        "run_id": "8a9c69fe28a64f6a93a4aa2df162a4b7",
-        "commit_hash": "80721148b3ab06a9d23472b14fb9e57e50927b90",
-        "generated_at": "2026-11-04T15:36:26.702931Z"
+        "simulation_key": "c7df6e4cd61fcaeb",
+        "run_id": "2e4bd0f0473e4435b370347aacf53e7f",
+        "commit_hash": "a467e4fa1a765e945b4bf838c9d17103d6ac2f40",
+        "generated_at": "2026-12-25T23:39:03.509757Z"
       },
       "no_chip": {
         "transfers": 48,
@@ -357,15 +357,15 @@
     },
     {
       "season": "2025-26",
-      "squadmetric_points": 2369,
+      "squadmetric_points": 2283,
       "no_chip_points": 2051,
       "average_manager_points": 1895,
-      "difference": 474,
-      "gameweeks_ahead": 32,
-      "gameweeks_level": 0,
-      "gameweeks_behind": 6,
-      "transfers": 39,
-      "hit_cost": 8,
+      "difference": 388,
+      "gameweeks_ahead": 29,
+      "gameweeks_level": 2,
+      "gameweeks_behind": 7,
+      "transfers": 41,
+      "hit_cost": 16,
       "chips": [
         {
           "gameweek": 2,
@@ -380,11 +380,7 @@
           "chip": "bboost"
         },
         {
-          "gameweek": 19,
-          "chip": "freehit"
-        },
-        {
-          "gameweek": 22,
+          "gameweek": 21,
           "chip": "wildcard"
         },
         {
@@ -400,7 +396,7 @@
           "chip": "3xc"
         }
       ],
-      "points_directly_from_chips": 118,
+      "points_directly_from_chips": 119,
       "top_one_percent_cutoff": {
         "low": 2296,
         "high": 2319
@@ -417,33 +413,33 @@
         47,
         84,
         34,
-        49,
-        21,
-        83,
+        37,
+        26,
+        86,
+        61,
+        60,
+        94,
         58,
-        66,
-        93,
-        59,
-        38,
+        53,
         40,
-        55,
-        41,
+        50,
+        45,
+        49,
+        69,
         58,
-        66,
-        65,
-        88,
-        47,
-        83,
-        59,
-        52,
+        80,
+        53,
         57,
-        72,
+        74,
+        47,
+        37,
+        49,
         108,
-        63,
-        58,
-        118,
+        59,
         42,
-        73
+        86,
+        79,
+        69
       ],
       "gameweek_average_manager_points": [
         54,
@@ -488,10 +484,10 @@
       "average_manager_source": "Official FPL bootstrap snapshot captured 2026-07-22, data/raw/snapshots/2025-26",
       "simulation": {
         "preset": "pit-timed-chips",
-        "simulation_key": "54aa75f983f4d31d",
-        "run_id": "8a9c69fe28a64f6a93a4aa2df162a4b7",
-        "commit_hash": "80721148b3ab06a9d23472b14fb9e57e50927b90",
-        "generated_at": "2026-11-04T15:36:26.702931Z"
+        "simulation_key": "1d25b7b806088cc1",
+        "run_id": "3d1cf2cfac3047cd8061591251a76eb5",
+        "commit_hash": "a467e4fa1a765e945b4bf838c9d17103d6ac2f40",
+        "generated_at": "2026-12-25T23:39:04.854353Z"
       },
       "no_chip": {
         "transfers": 43,

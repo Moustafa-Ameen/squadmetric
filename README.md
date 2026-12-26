@@ -22,8 +22,8 @@
   <img alt="Python 3.13" src="https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white" />
   <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white" />
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-live-009688?logo=fastapi&logoColor=white" />
-  <img alt="Backend tests" src="https://img.shields.io/badge/pytest-365%20passing-22c55e" />
-  <img alt="Browser tests" src="https://img.shields.io/badge/browser%20tests-53%20passing-8b5cf6" />
+  <img alt="Backend tests" src="https://img.shields.io/badge/pytest-395%20passing-22c55e" />
+  <img alt="Browser tests" src="https://img.shields.io/badge/browser%20tests-72%20passing-8b5cf6" />
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@
 </p>
 
 > [!IMPORTANT]
-> SquadMetric is **top-1%-oriented**, not a top-1% guarantee. It recommends transfers, captaincy, bench order, and chips, but it never logs into FPL or executes an action automatically.
+> SquadMetric **aims high but does not promise a top-1% finish**, and its season replays have not reached one. It recommends transfers, captaincy, bench order, and chips, but it never logs into FPL or executes an action automatically.
 
 ## Why SquadMetric
 
@@ -65,23 +65,23 @@ The plan maximizes points. There is no rank-chasing mode.
 
 ## Results
 
-These are simulated replays of three completed seasons, not real FPL teams. They use the planner settings behind the live site, with only the data available before each deadline. Scores are after transfer hits.
+These are simulated replays of three completed seasons, not real FPL teams. They use the planner settings behind the live site. Each Gameweek's decision uses player data and opponent ratings from before its deadline. Plans for later weeks could see slightly ahead: their opponent ratings include the Gameweeks in between, and blank Gameweeks are known early. The effect on these totals has not been measured. Scores are after transfer hits.
 
 | Season | SquadMetric | Same planner, no chips | Official average manager | Above average | Top 1% cutoff |
 |---|---:|---:|---:|---:|---:|
-| 2023/24 | 2,146 | 2,142 | 2,003 | +143 | Not available |
-| 2024/25 | 2,353 | 2,275 | 2,008 | +345 | About 2,504–2,508 |
-| 2025/26 | 2,369 | 2,051 | 1,895 | +474 | About 2,296–2,319 |
+| 2023/24 | 2,191 | 2,142 | 2,003 | +188 | Not available |
+| 2024/25 | 2,467 | 2,275 | 2,008 | +459 | About 2,504–2,508 |
+| 2025/26 | 2,283 | 2,051 | 1,895 | +388 | About 2,296–2,319 |
 
 What these numbers do and do not show:
 
 - **Against the average manager:** the planner finished ahead in all three seasons, but the average includes casual and inactive teams.
-- **Against the top 1%:** 2025/26 clears the cutoff, but that season helped set the chip rules. 2024/25 falls short, and no cutoff was found for 2023/24.
-- **Against no chips:** the SquadMetric column adds timed chips and captain and double-Gameweek changes. It finished 4, 78, and 318 points ahead. Only the 2025/26 gain is clear of chance; 2023/24, the season held back to check the chip rules, is effectively a tie.
+- **Against the top 1%:** 2024/25 and 2025/26 both fall short of the cutoff, and no cutoff was found for 2023/24.
+- **Against no chips:** the SquadMetric column adds timed chips and captain and double-Gameweek changes. It finished 49, 192, and 232 points ahead. The gains in 2024/25 and 2025/26 are clear of chance, but those seasons helped set the chip rules. The 2023/24 gain, from the season held back to check them, is not.
 - **Reliability:** these seasons helped choose the model, so the results may be flattering. Small input changes moved single seasons by more than 100 points, so treat each figure as approximate.
-- **Live results:** none of this is proven on real Gameweeks yet. The simulations also lack live injury news and set-piece updates.
+- **Live results:** none of this is proven on real Gameweeks yet. The seven saved plans scored so far finished 6 points ahead of making no move, which is too little to judge. The simulations also lack live injury news.
 
-An audit found that earlier replays had used end-of-season opponent ratings, which reveal how each team's season turned out. These results rebuild those ratings from earlier results only, and they replace higher and lower figures published before. See [docs/decision-history.md](docs/decision-history.md).
+An audit found that earlier replays had used end-of-season opponent ratings, which reveal how each team's season turned out. These results rebuild those ratings from earlier results only, and they replace higher and lower figures published before. A later planner fix, which stopped chip weeks and normal weeks being scored on different scales, moved the three seasons by +45, +114, and −86 points. See [docs/decision-history.md](docs/decision-history.md).
 
 ## Features
 
@@ -118,7 +118,7 @@ An audit found that earlier replays had used end-of-season opponent ratings, whi
 
 - Immutable official-data snapshots and SHA-256 hashes.
 - Rules, model, fixture, and data-cutoff contracts.
-- Historical simulation across multiple rule eras, using only pre-deadline data in published results.
+- Historical simulation across multiple rule eras, using pre-deadline player data in published results, with [known gaps](#results) stated.
 - Persisted pre-deadline decisions and post-Gameweek settlement.
 - No-chip controls, counterfactual branches, and acceptance gates.
 - Automated Python, TypeScript, lint, build, accessibility, desktop, and mobile checks.
@@ -233,8 +233,6 @@ Useful health checks:
 | `GET /api/readiness` | Artifact and model contract |
 | `GET /api/fpl/season-state` | Live season and recommendation readiness |
 | `GET /api/predictions/overview` | Compact dashboard decision payload |
-| `GET /api/predictions/initial-squad?horizon=8` | Opening-squad recommendation |
-| `GET /api/operations/deadline-readiness` | Final deadline checklist |
 
 ## Data refresh and post-Gameweek operation
 
@@ -306,7 +304,8 @@ The acknowledgment is fail-closed: `-FinalNewsReviewed` without an official sour
 The refresh script preserves the first two outputs once GW1 has begun; it does not
 rewrite opening-squad evidence with later information. Set-piece intelligence
 applies only the change from the final 2025/26 role, preventing established penalty
-returns from being counted twice.
+returns from being counted twice. The deployed site doesn't include the 2025/26
+role file, so its live forecasts currently make no set-piece adjustment.
 
 </details>
 
@@ -373,7 +372,7 @@ Every supported season has an explicit contract for:
 
 Non-negotiable safeguards:
 
-- Published simulations use only information available before each deadline. Older simulator presets, and the accuracy, captain, and top-player tables on the evidence page, still use end-of-season opponent ratings; the live models also train on them, with a small measured effect on forecasts.
+- Published simulations use pre-deadline player data; the known gap for later planning weeks is described under [Results](#results). Older simulator presets, and the accuracy, captain, and top-player tables on the evidence page, still use end-of-season opponent ratings; the live models also train on them, with a small measured effect on forecasts.
 - Missing defensive-contribution data stays missing; it is never zero-filled.
 - Scoring/BPS/DC regimes are never blended across rule changes.
 - Free Hit reverts squad, bank, and transfer state; Wildcard changes are permanent.
@@ -404,13 +403,13 @@ Current verified baseline:
 
 | Gate | Result |
 |---|---:|
-| Python tests | 365 passing (26 need local data, so GitHub runs 339) |
-| Frontend unit tests | 40 passing |
-| Desktop/mobile browser tests | 53 passing, 1 skipped |
+| Python tests | 395 passing (26 need local data, so GitHub runs 369) |
+| Frontend unit tests | 51 passing |
+| Desktop/mobile browser tests | 72 passing, 2 skipped |
 | Ruff, ESLint, TypeScript | Clean |
 | Next.js production build | Passing |
 
-GitHub Actions runs the repository quality workflow on every push and pull request.
+GitHub Actions runs the repository quality workflow on every pull request and every push made by a person. Automatic data commits are tested inside the `Data refresh` workflow before they are published.
 
 ## Repository map
 
@@ -432,7 +431,7 @@ squadmetric/
 1. **Recommendation first.** Analysis supports the decision instead of burying it.
 2. **Points first.** The plan maximizes expected points, not rank.
 3. **Rules are data.** Every scoring era is versioned and testable.
-4. **No hidden hindsight.** Published simulations see only deadline-safe information, and known gaps are stated.
+4. **No hidden hindsight.** Published simulations use pre-deadline information, and known gaps are stated.
 5. **No automatic FPL actions.** The manager remains in control.
 6. **Evidence over hype.** Failed experiments stay failed; aggregates never hide a bad season.
 
