@@ -278,11 +278,11 @@ test("personal plan explains package funding and accepts corrected manager state
 test("performance evidence is readable and states its limits", async ({ page }) => {
   await page.goto("/proof");
   await expect(page.getByRole("heading", { name: "Performance evidence" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "188 to 459 points above the average FPL manager" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Full-season simulation results" }).getByText("+459")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "150 to 502 points above the average FPL manager" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Full-season simulation results" }).getByText("+502")).toBeVisible();
   await expect(page.getByText("These are simulations, not real FPL teams", { exact: false })).toBeVisible();
   await expect(page.getByRole("region", { name: "Full-season simulation results" }).getByText("Not available")).toBeVisible();
-  await expect(page.getByText("where they finished 49 points ahead of playing without chips", { exact: false })).toBeVisible();
+  await expect(page.getByText("where they finished only 3 points ahead of playing without chips", { exact: false })).toBeVisible();
   await expect(page.getByText("The model is tested on matches it was not trained to predict.")).toBeVisible();
   await expect(page.getByText("Prediction accuracy rank").locator("..").getByText("#2 of 3")).toBeVisible();
   await expect(page.getByText("Captain strategy rank").locator("..").getByText("#1 of 2")).toBeVisible();
@@ -723,9 +723,9 @@ async function mockApi(route: Route, decisionOverrides: Record<string, unknown> 
     { strategy: "Most popular player", total_captain_points: 472, avg_per_gameweek: 12.4 },
   ]);
   if (url.pathname === "/api/backtest/season-simulations") return json({ seasons: [
-    { season: "2023-24", squadmetric_points: 2191, no_chip_points: 2142, average_manager_points: 2003, difference: 188, gameweeks_ahead: 22, gameweeks_level: 1, gameweeks_behind: 15, top_one_percent_cutoff: null },
-    { season: "2024-25", squadmetric_points: 2467, no_chip_points: 2275, average_manager_points: 2008, difference: 459, gameweeks_ahead: 32, gameweeks_level: 1, gameweeks_behind: 5, top_one_percent_cutoff: { low: 2504, high: 2508 } },
-    { season: "2025-26", squadmetric_points: 2283, no_chip_points: 2051, average_manager_points: 1895, difference: 388, gameweeks_ahead: 29, gameweeks_level: 2, gameweeks_behind: 7, top_one_percent_cutoff: { low: 2296, high: 2319 } },
+    { season: "2023-24", squadmetric_points: 2153, no_chip_points: 2150, average_manager_points: 2003, difference: 150, gameweeks_ahead: 21, gameweeks_level: 1, gameweeks_behind: 16, top_one_percent_cutoff: null },
+    { season: "2024-25", squadmetric_points: 2510, no_chip_points: 2393, average_manager_points: 2008, difference: 502, gameweeks_ahead: 31, gameweeks_level: 1, gameweeks_behind: 6, top_one_percent_cutoff: { low: 2504, high: 2508 } },
+    { season: "2025-26", squadmetric_points: 2212, no_chip_points: 2009, average_manager_points: 1895, difference: 317, gameweeks_ahead: 24, gameweeks_level: 5, gameweeks_behind: 9, top_one_percent_cutoff: { low: 2296, high: 2319 } },
   ] });
   if (url.pathname === "/api/backtest/top10") return json([
     { model: "Gradient boosting", precision_at_10: 0.18, recall_at_10: 0.18 },
