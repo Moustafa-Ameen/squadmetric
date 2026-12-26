@@ -12,14 +12,16 @@ SEASON_SIMULATIONS_PATH = (
     Path(__file__).resolve().parents[2] / "data" / "reference" / "season_simulation_evidence.json"
 )
 
+# Ridge makes the live transfer, captain and lineup calls, so every table credits it
+# as SquadMetric. Gradient boosting only times chips.
 MODEL_NAME_MAP = {
-    "Gradient Boosting Regressor": "SquadMetric",
+    "Gradient Boosting Regressor": "Gradient boosting",
     "Random Forest Regressor": "Random forest",
-    "Ridge Regression": "Ridge regression",
+    "Ridge Regression": "SquadMetric",
     "Naive baseline": "Form average",
-    "gradient_boosting": "SquadMetric",
+    "gradient_boosting": "Gradient boosting",
     "random_forest": "Random forest",
-    "ridge": "Ridge regression",
+    "ridge": "SquadMetric",
     "naive_baseline": "Form average",
 }
 
@@ -88,7 +90,6 @@ def _plain_model_name(model: str) -> str:
 def _plain_strategy_name(strategy: str) -> str:
     lowered = strategy.lower()
     if "ridge" in lowered:
-        # Ridge is the captain model in the active production portfolio.
         return "SquadMetric"
     if "gradient boosting" in lowered:
         return "Gradient boosting"

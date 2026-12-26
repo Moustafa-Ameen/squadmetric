@@ -293,6 +293,26 @@ def test_transfer_branch_generation_is_legal_and_includes_control():
     assert all(option.hit_cost == 0 for option in options if option.made)
 
 
+@pytest.mark.parametrize("from_one_club", [4, 5])
+def test_a_real_life_move_over_the_club_limit_does_not_block_all_advice(from_one_club):
+    squad = _squad()
+    squad.loc[squad["player_id"].isin(range(3, 3 + from_one_club)), "team"] = "Crowded"
+    upgrades = squad.iloc[[2, 3, 7, 8]].copy()
+    upgrades["player_id"] = [100, 101, 102, 103]
+    upgrades["player_name"] = ["Up 100", "Up 101", "Up 102", "Up 103"]
+    upgrades["team"] = ["New A", "New B", "New C", "New D"]
+    upgrades["expected_points_adjusted"] = [3.0, 3.0, 9.0, 9.0]
+    predictions = pd.concat([squad, upgrades], ignore_index=True)
+
+    plans = generate_transfer_plans(squad, predictions, bank=0.0, free_transfers=2)
+
+    assert plans[0].count == 0
+    assert any(plan.count for plan in plans)
+    for plan in plans[1:]:
+        after = apply_transfer_plan(squad, predictions, plan)
+        assert after["team"].value_counts().max() <= 3
+
+
 def test_beam_search_is_reproducible_for_identical_inputs():
     squad = _squad()
     upgrade = squad.iloc[[5]].copy()
@@ -1020,6 +1040,43 @@ def test_beam_keeps_transfer_and_chip_projection_paths_separate():
     assert low_actions["none"].transfer.incoming_id == 100
     assert high_actions["none"].transfer.incoming_id == 100
     assert low_actions["bboost:1"].expected_points != high_actions["bboost:1"].expected_points
+
+
+def test_a_chip_week_keeps_the_transfer_models_value_for_the_squad():
+    squad = _squad()
+    rules = build_historical_season_rules("2025-26")
+    chip_state = ChipState(
+        season=rules.season,
+        rules_version=rules.rules_version,
+        remaining=("bboost:1",),
+    )
+    # The chip model rates every player far higher than the transfer model does.
+    # Only its view of the bench is a chip gain; the rest is a different scale.
+    chip_predictions = squad.copy()
+    chip_predictions["expected_points_adjusted"] = 50.0
+
+    planner = DeterministicBeamPlanner(beam_width=4, horizon=1, max_transfers=1)
+    planner.decide(
+        gameweek=2,
+        squad=squad,
+        bank=0.0,
+        free_transfers=0,
+        chip_state=chip_state,
+        predictions=squad,
+        future_predictions={},
+        chip_predictions=chip_predictions,
+        future_chip_predictions={},
+        rules=rules,
+    )
+    actions = {
+        action.chip.key if action.chip else "none": action
+        for action in planner.last_counterfactuals
+    }
+
+    saved, played = actions["none"], actions["bboost:1"]
+    assert played.no_chip_expected_points == pytest.approx(saved.expected_points)
+    assert played.expected_points == pytest.approx(saved.expected_points + 4 * 50.0)
+    assert [step.chip for step in played.path] == ["bboost"]
 
 
 @pytest.mark.parametrize(("free_transfers", "package_limit"), [(0, 2), (1, 2), (2, 3), (5, 5)])

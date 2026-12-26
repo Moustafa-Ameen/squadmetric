@@ -79,6 +79,8 @@ export async function disconnectAccountTeam() {
   window.localStorage.removeItem(ACCOUNT_STORAGE_KEYS.teamId);
   window.localStorage.removeItem(ACCOUNT_STORAGE_KEYS.guestDemo);
   window.localStorage.removeItem(ACCOUNT_STORAGE_KEYS.provisionalSquad);
+  window.localStorage.removeItem(ACCOUNT_STORAGE_KEYS.weeklyRecommendations);
+  window.localStorage.removeItem(ACCOUNT_STORAGE_KEYS.decisionHistory);
 }
 
 export function isGuestDemoMode(): boolean {

@@ -3,7 +3,7 @@
 import { ArrowRight, ShieldCheck, Sparkles, Trophy } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { getTeam } from "@/lib/api";
+import { ApiError, getTeam } from "@/lib/api";
 import {
   DEFAULT_ONBOARDING_PREFERENCES,
   persistGuestDemo,
@@ -35,8 +35,10 @@ export function OnboardingFlow() {
       });
       router.replace("/dashboard");
       router.refresh();
-    } catch {
-      setError("We could not verify that team with the official FPL data service. Check the ID and try again.");
+    } catch (cause) {
+      setError(cause instanceof ApiError && cause.status === 404
+        ? "FPL has no team with that ID. Check the ID and try again."
+        : "We couldn’t reach the FPL data service, so your ID may be fine. Please try again in a minute.");
       setBusy(null);
     }
   }
@@ -90,7 +92,7 @@ export function OnboardingFlow() {
         </button>
       </form>
 
-      <div className="my-6 flex items-center gap-3"><span className="h-px flex-1 bg-slate-200" /><span className="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">or</span><span className="h-px flex-1 bg-slate-200" /></div>
+      <div className="my-6 flex items-center gap-3"><span className="h-px flex-1 bg-slate-200" /><span className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">or</span><span className="h-px flex-1 bg-slate-200" /></div>
       <button type="button" onClick={() => void continueAsGuest()} disabled={busy !== null} className="sm-secondary-button w-full justify-center px-5 py-3.5 disabled:cursor-not-allowed disabled:opacity-60">
         <Sparkles className="h-4 w-4" />
         {busy === "guest" ? "Opening demo…" : "Continue as guest"}

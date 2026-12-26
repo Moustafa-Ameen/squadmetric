@@ -11,6 +11,8 @@ CHIP_LABELS = {
     "bboost": "Bench Boost",
     "3xc": "Triple Captain",
 }
+# Only one chip can be played per Gameweek, so four unused chips need four weeks.
+EXPIRY_NOTICE_GAMEWEEKS = 4
 
 
 def build_chip_status(
@@ -67,6 +69,45 @@ def build_chip_status(
             else "Chip usage has been reset for the upcoming season."
         ),
         "chips": rows,
+    }
+
+
+def build_chip_expiry(
+    bootstrap: Mapping[str, Any],
+    chip_status: Mapping[str, Any],
+) -> dict[str, Any] | None:
+    """Unused chips about to be lost, or None when nothing expires soon."""
+
+    if chip_status.get("season_state") != "in_season":
+        return None
+    gameweek = _integer(chip_status.get("current_gameweek")) or 1
+    available = [
+        chip for chip in chip_status.get("chips", []) if chip.get("status") == "available"
+    ]
+    if not available:
+        return None
+    last_gameweek = min(int(chip["stop_event"]) for chip in available)
+    gameweeks_left = last_gameweek - gameweek + 1
+    if gameweeks_left > EXPIRY_NOTICE_GAMEWEEKS:
+        return None
+    expiring = [chip for chip in available if int(chip["stop_event"]) == last_gameweek]
+    deadline = next(
+        (
+            event.get("deadline_time")
+            for event in bootstrap.get("events", [])
+            if _integer(event.get("id")) == last_gameweek
+        ),
+        None,
+    )
+    return {
+        "chips": [
+            {"key": chip["key"], "chip_type": chip["chip_type"], "name": chip["name"]}
+            for chip in expiring
+        ],
+        "last_gameweek": last_gameweek,
+        "deadline": deadline,
+        "gameweeks_left": gameweeks_left,
+        "minimum_lost": max(0, len(expiring) - gameweeks_left),
     }
 
 

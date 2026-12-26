@@ -11,7 +11,7 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -32,6 +32,7 @@ import { persistWatchlist, readWatchlist } from "@/lib/accountStorage";
 import { normalized, points, positionCode } from "@/lib/format";
 import type { CaptainPick, FixtureTick, Player, PlayerHistoryPoint } from "@/lib/types";
 import { useDrawer } from "@/context/DrawerContext";
+import { useDialogFocus } from "@/lib/useDialogFocus";
 import { StartLikelihood } from "./StartLikelihood";
 
 type ChartRange = 3 | 5 | 10;
@@ -39,6 +40,7 @@ const chartRanges: ChartRange[] = [3, 5, 10];
 
 export function PlayerDrawer() {
   const { playerName, closeDrawer } = useDrawer();
+  const panelRef = useRef<HTMLElement>(null);
   const [player, setPlayer] = useState<Player | null>(null);
   const [prediction, setPrediction] = useState<CaptainPick | null>(null);
   const [history, setHistory] = useState<PlayerHistoryPoint[]>([]);
@@ -64,7 +66,7 @@ export function PlayerDrawer() {
 
     Promise.allSettled([
       getPlayers({ limit: 1000 }).catch(() => getPlayerCatalog()),
-      getCaptaincyPredictions(),
+      getCaptaincyPredictions(undefined, 1000),
       getPlayerHistory(playerName),
       getFixtureTicker(),
     ]).then(([playersResult, predictionsResult, historyResult, fixturesResult]) => {
@@ -105,21 +107,19 @@ export function PlayerDrawer() {
     if (!playerName) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeDrawer();
-    };
-    window.addEventListener("keydown", closeOnEscape);
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
     };
-  }, [closeDrawer, playerName]);
+  }, [playerName]);
+
+  useDialogFocus(panelRef, Boolean(playerName), closeDrawer);
 
   if (!playerName) return null;
 
   const displayPlayer = (player ?? { name: playerName, team: "-", position: "-", price: 0 }) as Player;
   const teamCode = displayPlayer.team_code ?? 1;
-  const adjusted = prediction?.expected_points ?? displayPlayer.captain_rank_score;
+  const adjusted = prediction?.expected_points;
+  const startChance = prediction?.start_likelihood ?? displayPlayer.start_likelihood;
   const availableHistory = history.length;
   const availableRanges = chartRanges.filter((range) => range <= availableHistory);
   const effectiveRange = availableRanges.includes(chartRange)
@@ -153,6 +153,7 @@ export function PlayerDrawer() {
         className="absolute inset-0 bg-slate-950/45 backdrop-blur-[2px]"
       />
       <aside
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="player-drawer-title"
@@ -208,7 +209,7 @@ export function PlayerDrawer() {
             <div className="space-y-5 px-4 py-5 sm:px-7 sm:py-6">
               <section aria-label="Player summary" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <MiniStat label="Expected" value={points(adjusted)} suffix="xP" tone="violet" />
-                <MiniStat label="Start chance" value={<StartLikelihood value={displayPlayer.start_likelihood} />} tone="green" />
+                <MiniStat label="Start chance" value={<StartLikelihood value={startChance} />} tone="green" />
                 <MiniStat label="Form" value={points(displayPlayer.form)} tone="amber" />
                 <MiniStat label="Season points" value={points(displayPlayer.total_points, 0)} tone="slate" />
               </section>
@@ -345,7 +346,7 @@ function MiniStat({
       <div className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-500">{label}</div>
       <div className="mt-2 flex items-baseline justify-center gap-1 text-xl font-black leading-none">
         {value}
-        {suffix ? <span className="text-[10px] font-bold uppercase tracking-wide opacity-60">{suffix}</span> : null}
+        {suffix ? <span className="text-[10px] font-bold uppercase tracking-wide opacity-90">{suffix}</span> : null}
       </div>
     </div>
   );
@@ -360,7 +361,7 @@ function FixtureCard({ fixture }: { fixture: FixtureTick["fixtures"][number] }) 
       : "bg-rose-100 text-rose-800";
   return (
     <article className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3.5 text-center">
-      <div className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-400">GW{fixture.gw}</div>
+      <div className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">GW{fixture.gw}</div>
       <div className="mt-1 text-base font-black text-slate-950">{fixture.opponent}</div>
       <div className="mt-0.5 text-xs font-semibold text-slate-500">{fixture.home ? "Home" : "Away"}</div>
       <span className={`mt-3 inline-flex rounded-full px-2.5 py-1 text-[10px] font-extrabold ${tone}`}>

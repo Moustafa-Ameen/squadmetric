@@ -184,6 +184,24 @@ results so far. Public evidence now comes from these runs:
 - Live models still train on the old ratings. The effect above is small, so this is not
   urgent, but the accuracy, captain and top-10 evidence tables carry the same flaw.
 
+### Chip weeks scored on one scale (December 2026)
+
+The planner valued a chip week with the chip model and every other week with the
+transfer model. The models rate the same squad differently, so a chip could win or lose
+on that switch alone. The chip model now decides only what the chip adds. The same
+replays with that one change:
+
+| Season | No chips | Timed chips, before | Timed chips, after | Change | Gain over no chips (bootstrap 5-95%) |
+|---|---:|---:|---:|---:|---:|
+| 2023/24 | 2,142 | 2,146 | 2,191 | +45 | 49 (-63 to 162) |
+| 2024/25 | 2,275 | 2,353 | 2,467 | +114 | 192 (69 to 317) |
+| 2025/26 | 2,051 | 2,369 | 2,283 | -86 | 232 (83 to 386) |
+
+- The change is kept because it is correct, not for its score: 73 points over three
+  seasons is within path noise.
+- 2025/26 no longer clears its top 1% cutoff (about 2,296-2,319), and one of its eight
+  chips expired unused. Public evidence now uses the "after" column.
+
 ## Consumer tournament ledger
 
 The final consumer tournament changed one assignment at a time against the frozen

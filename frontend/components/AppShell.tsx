@@ -1,15 +1,18 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { DrawerProvider } from "@/context/DrawerContext";
+import { DrawerProvider, useDrawer } from "@/context/DrawerContext";
 import { getSeasonState } from "@/lib/api";
 import { predictionLag } from "@/lib/decisionState";
 import type { SeasonState } from "@/lib/types";
 import { AppNavigation } from "./AppNavigation";
-import { DecisionStatusNotice, PredictionLagNotice } from "./DecisionStatusNotice";
-import { PlayerDrawer } from "./PlayerDrawer";
+import { DecisionStatusNotice, PredictionLagNotice, SavedCopyNotice } from "./DecisionStatusNotice";
+
+// The drawer brings the chart library, so it only loads when a player is opened.
+const PlayerDrawer = dynamic(() => import("./PlayerDrawer").then((module) => module.PlayerDrawer), { ssr: false });
 
 const SHELLLESS_ROUTES = new Set(["/", "/onboarding", "/privacy", "/terms"]);
 const ROUTES_WITH_OWN_STATUS = new Set(["/dashboard", "/decisions"]);
@@ -36,6 +39,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (publicRoute) return children;
   const lag = predictionLag(seasonState);
+  const savedCopySince = seasonState?.data_freshness?.fpl_saved_copy_since;
 
   return (
     <DrawerProvider>
@@ -45,15 +49,21 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="mx-auto max-w-[1280px]">
           {seasonState && !seasonState.recommendations_ready && !pageOwnsStatus ? <div className="mb-5"><DecisionStatusNotice seasonState={seasonState} compact /></div> : null}
           {lag ? <div className="mb-5"><PredictionLagNotice lag={lag} /></div> : null}
+          {savedCopySince ? <div className="mb-5"><SavedCopyNotice since={savedCopySince} /></div> : null}
           {seasonStateError ? (
             <div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
               Live decision status is unavailable. Existing content remains visible, but confirm freshness before acting.
             </div>
           ) : null}
           {children}
+          <p className="mt-10 text-xs text-secondary">Independent fantasy football analytics. Not affiliated with or endorsed by the Premier League.</p>
         </div>
       </main>
-      <PlayerDrawer />
+      <PlayerDrawerOnDemand />
     </DrawerProvider>
   );
+}
+
+function PlayerDrawerOnDemand() {
+  return useDrawer().playerName ? <PlayerDrawer /> : null;
 }

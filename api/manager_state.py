@@ -39,6 +39,7 @@ def build_manager_decision_state(
     max_free_transfers: int,
     started_event: int | None = None,
     last_deadline_bank: Any = None,
+    season_start_prices: Mapping[int, float] | None = None,
 ) -> ManagerDecisionState:
     free_transfers = infer_free_transfers(
         target_gameweek=target_gameweek,
@@ -52,14 +53,22 @@ def build_manager_decision_state(
         transfers=transfers,
         target_gameweek=target_gameweek,
     )
+    # FPL lists Free Hit moves with the rest, but undoes them, so their prices
+    # never become a purchase price.
+    free_hit_gameweeks = _chip_gameweeks(team_history, {"freehit"})
     enriched, missing = enrich_pick_prices(
         picks=current_picks,
-        transfers=transfers,
+        transfers=[
+            row
+            for row in transfers
+            if int(row.get("event") or 0) not in free_hit_gameweeks
+        ],
         projected_players=projected_players,
         serving_history=serving_history,
         initial_squad_gameweek=_initial_squad_gameweek(
             team_history, started_event=started_event
         ),
+        season_start_prices=season_start_prices,
     )
     bank_value = current_bank_value(
         last_deadline_bank=last_deadline_bank,
@@ -110,12 +119,7 @@ def infer_free_transfers(
         gameweek = int(row.get("event") or 0)
         if gameweek > 0 and gameweek not in transfer_counts:
             transfer_counts[gameweek] = int(row.get("event_transfers") or 0)
-    retained_chip_gameweeks = {
-        int(row.get("event") or 0)
-        for row in (team_history or {}).get("chips", [])
-        if str(row.get("name") or "").casefold().replace("_", "")
-        in {"wildcard", "freehit"}
-    }
+    retained_chip_gameweeks = _chip_gameweeks(team_history, {"wildcard", "freehit"})
     for gameweek in range(first_transfer_gameweek, target):
         if gameweek in retained_chip_gameweeks:
             continue
@@ -123,6 +127,16 @@ def infer_free_transfers(
     if target not in retained_chip_gameweeks:
         available = max(0, available - transfer_counts[target])
     return available
+
+
+def _chip_gameweeks(
+    team_history: Mapping[str, Any] | None, names: set[str]
+) -> set[int]:
+    return {
+        int(row.get("event") or 0)
+        for row in (team_history or {}).get("chips", [])
+        if str(row.get("name") or "").casefold().replace("_", "") in names
+    }
 
 
 def apply_target_gameweek_transfers(
@@ -177,6 +191,7 @@ def enrich_pick_prices(
     projected_players: Sequence[Mapping[str, Any]],
     serving_history: pd.DataFrame,
     initial_squad_gameweek: int = 1,
+    season_start_prices: Mapping[int, float] | None = None,
 ) -> tuple[list[dict[str, Any]], set[int]]:
     """Attach exact purchase/selling prices where public evidence permits."""
 
@@ -193,6 +208,10 @@ def enrich_pick_prices(
     opening_prices = _initial_squad_prices(
         serving_history, gameweek=initial_squad_gameweek
     )
+    if initial_squad_gameweek == 1:
+        # Prices only start moving after the GW1 deadline, so FPL's own start
+        # price covers players missing from the saved GW1 rows.
+        opening_prices = {**(season_start_prices or {}), **opening_prices}
 
     output: list[dict[str, Any]] = []
     missing: set[int] = set()

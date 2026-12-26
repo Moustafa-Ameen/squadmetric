@@ -17,7 +17,7 @@ from api.chip_signals import BASELINE_WINDOW, generate_chip_alerts
 from api.chip_tracking import build_chip_status, filter_actionable_chip_alerts
 from api.live_projection_service import live_projection_rows
 from api.manager_state import build_manager_decision_state
-from api.readiness import require_live_artifacts
+from api.readiness import require_internal_caller, require_live_artifacts
 from api.recommendation_policy import proactive_chip_recommendations_enabled
 from api.routers.fixtures import fixture_source_state
 from api.routers.fpl_live import (
@@ -135,7 +135,7 @@ async def chip_opportunities() -> dict[str, Any]:
     }
 
 
-@router.get("/chip-tips")
+@router.get("/chip-tips", dependencies=[Depends(require_internal_caller)])
 async def chip_tips(team_id: int | None = Query(default=None)) -> dict[str, Any]:
     if team_id is None:
         return {

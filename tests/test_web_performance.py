@@ -3,8 +3,10 @@ import json
 from pathlib import Path
 
 import pandas as pd
+import pytest
 from api import fpl_client
 from api import live_projection_service as projection_service
+from api.routers import fixtures as fixtures_router
 from api.routers import planner as planner_router
 from api.routers import predictions as predictions_router
 
@@ -223,12 +225,12 @@ def test_fixture_client_uses_short_warm_cache(monkeypatch):
         return [{"id": 1}]
 
     monkeypatch.setattr(fpl_client, "_get", fake_get)
-    fpl_client.clear_fixtures_cache()
+    fpl_client.clear_resource_cache()
 
     assert asyncio.run(fpl_client.get_fixtures()) == [{"id": 1}]
     assert asyncio.run(fpl_client.get_fixtures()) == [{"id": 1}]
     assert calls == 1
-    fpl_client.clear_fixtures_cache()
+    fpl_client.clear_resource_cache()
 
 
 def test_team_client_coalesces_concurrent_requests_and_reuses_short_cache(monkeypatch):
@@ -281,6 +283,89 @@ def test_decision_center_reuses_completed_plan_for_one_minute(monkeypatch):
 
     assert calls == 1
     assert second["message"] == "Not ready"
+    planner_router.clear_decision_center_cache()
+
+
+def test_decision_center_shares_one_run_between_simultaneous_visitors(monkeypatch):
+    calls = 0
+
+    async def fake_planner(**kwargs):
+        nonlocal calls
+        calls += 1
+        await asyncio.sleep(0)
+        return {"team_id": kwargs["team_id"], "season_state": "preseason"}
+
+    async def two_visitors():
+        return await asyncio.gather(
+            planner_router.decision_center(team_id=1234567, horizon=3),
+            planner_router.decision_center(team_id=1234567, horizon=3),
+        )
+
+    monkeypatch.setattr(planner_router, "planner", fake_planner)
+    planner_router.clear_decision_center_cache()
+
+    first, second = asyncio.run(two_visitors())
+
+    assert calls == 1
+    assert first == second
+    planner_router.clear_decision_center_cache()
+
+
+def test_a_saved_plan_is_not_served_after_its_deadline(monkeypatch):
+    calls = 0
+
+    async def fake_planner(**kwargs):
+        nonlocal calls
+        calls += 1
+        return {"team_id": kwargs["team_id"], "deadline": "2026-08-21T17:30:00Z"}
+
+    monkeypatch.setattr(planner_router, "planner", fake_planner)
+    planner_router.clear_decision_center_cache()
+
+    asyncio.run(planner_router.decision_center(team_id=1234567, horizon=3))
+    asyncio.run(planner_router.decision_center(team_id=1234567, horizon=3))
+
+    assert calls == 2
+    planner_router.clear_decision_center_cache()
+
+
+@pytest.mark.parametrize(
+    ("gameweek", "message"),
+    [
+        (17, "The GW17 deadline has passed. Your next plan will be ready once FPL opens GW18."),
+        (38, "The GW38 deadline has passed, so there are no more plans this season."),
+    ],
+)
+def test_no_plan_is_built_for_a_deadline_that_has_passed(monkeypatch, gameweek, message):
+    async def fake_bootstrap():
+        return {
+            "events": [
+                {
+                    "id": gameweek,
+                    "is_next": gameweek < 38,
+                    "is_current": gameweek == 38,
+                    "deadline_time": "2026-01-01T11:00:00Z",
+                }
+            ],
+            "elements": [],
+            "teams": [],
+        }
+
+    async def fake_fixtures():
+        return [{"id": 1, "event": gameweek, "kickoff_time": "2026-08-21T19:00:00Z"}]
+
+    async def no_team_is_read(team_id):
+        raise AssertionError("A closed gameweek must not read the manager's team")
+
+    monkeypatch.setattr(planner_router.fpl_client, "get_bootstrap", fake_bootstrap)
+    monkeypatch.setattr(planner_router.fpl_client, "get_fixtures", fake_fixtures)
+    monkeypatch.setattr(planner_router.fpl_client, "get_team", no_team_is_read)
+    planner_router.clear_decision_center_cache()
+
+    response = asyncio.run(planner_router.decision_center(team_id=1234567, horizon=3))
+
+    assert response["status"] == "unavailable"
+    assert response["message"] == message
     planner_router.clear_decision_center_cache()
 
 
@@ -457,3 +542,30 @@ def test_draft_workspace_uses_live_rules_and_compact_player_metrics(monkeypatch)
     assert payload["player_pool"][0]["gw1_points"] == 1.0
     assert payload["player_pool"][0]["horizon_points"] == 6.0
     assert "projections" not in payload["player_pool"][0]
+
+
+def test_fixtures_keep_the_season_label_once_only_2027_matches_are_left(monkeypatch):
+    rows = [
+        {"id": 1, "event": 18, "finished": True, "kickoff_time": "2026-12-30T20:15:00Z"},
+        {
+            "id": 2,
+            "event": 19,
+            "finished": False,
+            "kickoff_time": "2027-01-01T20:00:00Z",
+            "team_h": 1,
+            "team_a": 2,
+        },
+    ]
+
+    async def fake_fixtures():
+        return rows
+
+    async def fake_bootstrap():
+        return {"teams": [{"id": 1, "name": "Home"}, {"id": 2, "name": "Away"}]}
+
+    monkeypatch.setattr(fixtures_router.fpl_client, "get_fixtures", fake_fixtures)
+    monkeypatch.setattr(fixtures_router.fpl_client, "get_bootstrap", fake_bootstrap)
+
+    assert asyncio.run(fixtures_router.fixture_source_state(rows))["season"] == "2026-27"
+    assert asyncio.run(fixtures_router.fixtures())[0]["season"] == "2026-27"
+    assert asyncio.run(fixtures_router.ticker())[0]["season"] == "2026-27"

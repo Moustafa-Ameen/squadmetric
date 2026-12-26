@@ -13,7 +13,7 @@ export function AccountMenu() {
       </summary>
     }>
       <div className="absolute right-0 top-12 z-50 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
-        <div className="px-3 py-2"><div className="text-xs font-bold uppercase tracking-wider text-slate-400">Browser profile</div><div className="mt-1 truncate text-sm font-semibold text-slate-800">Saved on this device</div></div>
+        <div className="px-3 py-2"><div className="text-xs font-bold uppercase tracking-wider text-slate-500">Browser profile</div><div className="mt-1 truncate text-sm font-semibold text-slate-800">Saved on this device</div></div>
         <Link href="/settings" className="block rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Settings</Link>
         <Link href="/onboarding" className="block rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Connect FPL team</Link>
       </div>

@@ -7,4 +7,5 @@ data/raw/fixtures.json -text
 data/processed/*.json -text
 data/processed/*.csv -text
 data/processed/rules/** -text
+data/reference/** -text
 models/live_2026_27_models.json -text

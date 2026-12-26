@@ -18,7 +18,11 @@ from squadmetric.artifact_contract import (
 )
 from squadmetric.launch_intelligence import LaunchPlayerEvidence
 from squadmetric.live_model_training import LIVE_MINUTES_BAND_MODEL_PATH
-from squadmetric.rank_players import add_preseason_priors, add_rule_based_scores
+from squadmetric.rank_players import (
+    add_preseason_priors,
+    add_rule_based_scores,
+    restore_official_season_stats,
+)
 from squadmetric.season_rules import (
     build_season_rules,
     rules_contract_hash,
@@ -154,6 +158,41 @@ def test_preseason_priors_match_names_not_season_local_ids():
         == "new_player_position_prior"
     )
     assert output.loc["Different New Player", "form"] == 3.4
+
+
+def test_season_stats_stay_official_once_the_season_has_started():
+    players = pd.DataFrame(
+        {
+            "element_id": [1, 2],
+            "player_name": ["Returning Regular", "Returning Reserve"],
+            "position": ["Midfielder", "Goalkeeper"],
+            "status": ["a", "a"],
+            "minutes": [1300, 0],
+            "total_points": [80, 0],
+            "points_per_game": [5.3, 0.0],
+            "form": [7.0, 0.0],
+            "value_score": [9.4, 0.0],
+        }
+    )
+    history = pd.DataFrame(
+        {
+            "season": "2025-26",
+            "player_name": ["Returning Regular", "Returning Reserve"],
+            "position": ["MID", "GKP"],
+            "gameweek": [38, 38],
+            "minutes": [90, 90],
+            "total_points": [2, 6],
+        }
+    )
+
+    with_priors = add_preseason_priors(players, history)
+    output = restore_official_season_stats(with_priors, players).set_index("element_id")
+
+    assert with_priors.set_index("element_id").loc[1, "form"] == 2.0
+    for column in ("form", "points_per_game", "value_score"):
+        assert output[column].tolist() == players[column].tolist()
+    # Forecasts still use the minutes prior for a player who has not featured.
+    assert output.loc[2, "preseason_minutes_prior"] > 0
 
 
 def test_launch_evidence_is_canonical_and_official_availability_caps_minutes():

@@ -3,7 +3,7 @@ import json
 from typing import Any
 
 import pandas as pd
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api import data_service, fpl_client
 from api.live_projection_service import live_projection_rows
@@ -15,6 +15,7 @@ from api.projection_contract import (
 from api.readiness import require_current_artifacts
 from api.routers import backtest as backtest_router
 from api.routers.fixtures import ticker
+from api.routers.fpl_live import _detect_season_state
 from squadmetric.backtest_transfer_strategy import select_starting_xi
 from squadmetric.initial_squad_championship import (
     GW1_DECISION_PROFILES,
@@ -136,7 +137,7 @@ def _prediction_record(
 @router.get("/captaincy", response_model=list[ProjectionRecord])
 async def captaincy(
     gw: int | None = Query(default=None, ge=1, le=38),
-    limit: int = Query(default=50, ge=1, le=250),
+    limit: int = Query(default=50, ge=1, le=1000),
 ) -> list[dict[str, Any]]:
     players, metadata = await live_projection_rows(
         model_name=CAPTAINCY_MODEL,
@@ -294,7 +295,48 @@ async def overview() -> dict[str, Any]:
     }
 
 
-@router.get("/initial-squad")
+async def _require_opening_squad_window() -> None:
+    """Refuse opening-squad work unless GW1 is still ahead.
+
+    These routes plan GW1-8, so they have no answer once the season starts, and
+    solving them is heavy enough to stall the single production worker.
+    """
+
+    bootstrap = await fpl_client.get_bootstrap()
+    if _detect_season_state(bootstrap, {}) != "pre_season":
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "opening_squad_closed",
+                "message": (
+                    "Opening-squad planning is only available before the GW1 deadline."
+                ),
+            },
+        )
+
+
+def _optimize_opening_candidates(
+    projected: list[dict[str, Any]],
+    metadata: dict[str, Any],
+    *,
+    horizon: int,
+    risk_profile: str,
+) -> tuple[Any, dict[str, Any]]:
+    bundle = build_live_opening_projection_bundle(projected, metadata)
+    if horizon == 8:
+        configs = dict(GW1_DECISION_PROFILES)
+    else:
+        policy_name = f"horizon_{horizon}_" + {3: "attack", 5: "balanced"}[horizon]
+        configs = {risk_profile: P3_CONFIGS[policy_name]}
+    return bundle, {
+        profile: optimize_opening_squad(bundle, config)
+        for profile, config in configs.items()
+    }
+
+
+@router.get(
+    "/initial-squad", dependencies=[Depends(_require_opening_squad_window)]
+)
 async def initial_squad(
     horizon: int = Query(default=8, ge=3, le=8),
     risk_profile: str = Query(
@@ -314,23 +356,15 @@ async def initial_squad(
         player_id = int(player["element_id"])
         projection_by_id[player_id] = player
 
-    policy_name = f"horizon_{horizon}_" + {
-        3: "attack",
-        5: "balanced",
-        8: "flexible",
-    }[horizon]
-    bundle = build_live_opening_projection_bundle(projected, metadata)
-    if horizon == 8:
-        profile_candidates = {
-            profile: optimize_opening_squad(bundle, config)
-            for profile, config in GW1_DECISION_PROFILES.items()
-        }
-        candidate = profile_candidates[risk_profile]
-    else:
-        profile_candidates = {
-            risk_profile: optimize_opening_squad(bundle, P3_CONFIGS[policy_name])
-        }
-        candidate = profile_candidates[risk_profile]
+    # Solved off the event loop so other visitors are still served meanwhile.
+    bundle, profile_candidates = await asyncio.to_thread(
+        _optimize_opening_candidates,
+        projected,
+        metadata,
+        horizon=horizon,
+        risk_profile=risk_profile,
+    )
+    candidate = profile_candidates[risk_profile]
     squad = candidate.squad
     gw1_projection = (
         bundle.projections[1].set_index("player_id")["projected_points"].to_dict()
@@ -657,7 +691,9 @@ async def initial_squad(
     }
 
 
-@router.get("/draft-workspace")
+@router.get(
+    "/draft-workspace", dependencies=[Depends(_require_opening_squad_window)]
+)
 async def draft_workspace(
     horizon: int = Query(default=8, ge=3, le=8),
     risk_profile: str = Query(

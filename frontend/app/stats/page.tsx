@@ -7,9 +7,10 @@ import { Panel } from "@/components/Panel";
 import { SectionHeader } from "@/components/SectionHeader";
 import { StartLikelihood } from "@/components/StartLikelihood";
 import { useDrawer } from "@/context/DrawerContext";
-import { getPlayerCatalog, getPlayers, getSeasonState } from "@/lib/api";
+import { getCaptaincyPredictions, getPlayerCatalog, getPlayers, getSeasonState } from "@/lib/api";
 import { persistWatchlist, readWatchlist } from "@/lib/accountStorage";
 import { kitUrl, matchesPlayerSearch, points, positionCode, price } from "@/lib/format";
+import { withForecastStartChance } from "@/lib/startChance";
 import type { Player, SeasonState } from "@/lib/types";
 
 type ViewMode = "table" | "card";
@@ -52,7 +53,12 @@ export default function StatsPage() {
     getSeasonState()
       .then((state) => {
         setSeasonState(state);
-        if (state.recommendations_ready) return getPlayers({ limit: 1000 });
+        if (state.recommendations_ready) {
+          return Promise.all([
+            getPlayers({ limit: 1000 }),
+            getCaptaincyPredictions(undefined, 1000).catch(() => []),
+          ]).then(([rows, forecasts]) => withForecastStartChance(rows, forecasts));
+        }
         setCatalogOnly(true);
         setSortKey("ppg");
         return getPlayerCatalog(1000);
@@ -62,6 +68,8 @@ export default function StatsPage() {
       .finally(() => setLoading(false));
     queueMicrotask(() => {
       setWatchlist(readWatchlist());
+      // The table hides either the names or the numbers on a phone.
+      if (window.matchMedia("(max-width: 639px)").matches) setView("card");
     });
   }, []);
 
@@ -145,7 +153,7 @@ export default function StatsPage() {
           </div>
         </div>
 
-        <div className="sticky top-3 z-10 mb-5 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur">
+        <div className="z-10 mb-5 sm:sticky sm:top-20 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur">
           <div className="grid gap-3 xl:grid-cols-[minmax(220px,1fr)_auto_auto_auto] xl:items-center">
             <label className="relative block">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -229,7 +237,7 @@ export default function StatsPage() {
             onSelect={openDrawer}
           />
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {visible.map((player) => (
               <PlayerCard
                 key={player.name}
@@ -327,14 +335,25 @@ function PlayerTable({
               <td className="py-3 pr-3">
                 <img src={kitUrl(player.team_code)} alt={`${player.team} kit`} className="h-10 w-10 object-contain" />
               </td>
-              <td className="py-3 pr-3 font-bold text-slate-950">{player.name}</td>
+              <td className="py-3 pr-3 font-bold text-slate-950">
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onSelect(player.name);
+                  }}
+                  className="text-left hover:text-violet-700"
+                >
+                  {player.name}
+                </button>
+              </td>
               <td className="py-3 pr-3 text-slate-600">{player.team}</td>
               <td className="py-3 pr-3 text-slate-600">{positionCode(player.position)}</td>
               <td className="py-3 pr-3 text-right font-semibold text-slate-900">{price(player.price)}</td>
               <td className="py-3 pr-3 text-right font-semibold text-slate-900">{points(player.ppg)}</td>
               <td className="py-3 pr-3 text-right font-semibold text-slate-900">{points(player.form)}</td>
               <td className={`py-3 pr-3 text-right font-extrabold ${predictedClass(player, averages)}`}>
-                {player.metrics_available === false ? "—" : points(transferRating(player))}
+                {player.metrics_available === false ? "—" : transferScore(player)}
               </td>
               <td className="py-3 pr-3 text-right">
                 <StartLikelihood value={player.start_likelihood} />
@@ -374,7 +393,7 @@ function PlayerCard({
         <div className="mt-3 truncate text-sm font-extrabold text-slate-950">{player.name}</div>
         <div className="mt-1 text-xs text-slate-500">{player.team} · {positionCode(player.position)}</div>
         <div className="mt-4 grid grid-cols-3 gap-2">
-          <CardMetric label="Recommendation" value={player.metrics_available === false ? "Refresh needed" : points(transferRating(player))} />
+          <CardMetric label="Recommendation" value={player.metrics_available === false ? "Refresh needed" : transferScore(player)} />
           <CardMetric label="Price" value={price(player.price)} />
           <div>
             <div className="text-[11px] text-muted">Start %</div>
@@ -450,6 +469,10 @@ function CardMetric({ label, value }: { label: string; value: string }) {
       <div className="mt-1 text-sm font-extrabold text-slate-950">{value}</div>
     </div>
   );
+}
+
+function transferScore(player: Player): string {
+  return String(Math.round(transferRating(player) * 100));
 }
 
 function transferRating(player: Player): number {

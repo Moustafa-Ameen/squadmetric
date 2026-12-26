@@ -6,7 +6,7 @@ import { Panel } from "@/components/Panel";
 import { SectionHeader } from "@/components/SectionHeader";
 import { getTeam } from "@/lib/api";
 import { DEFAULT_ONBOARDING_PREFERENCES, persistOnboarding, type OnboardingPreferences } from "@/lib/account";
-import { disconnectAccountTeam, exportAccountData, isGuestDemoMode, savePreferencePatch } from "@/lib/accountStorage";
+import { disconnectAccountTeam, exportAccountData, isGuestDemoMode } from "@/lib/accountStorage";
 import { parseFplTeamInput } from "@/lib/fplTeam";
 import type { TeamData } from "@/lib/types";
 
@@ -17,8 +17,6 @@ export default function SettingsPage() {
   const [team, setTeam] = useState<TeamData | null>(null);
   const [teamError, setTeamError] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [showBench, setShowBench] = useState(true);
-  const [compactRows, setCompactRows] = useState(false);
   const [accountMessage, setAccountMessage] = useState("");
   const [accountBusy, setAccountBusy] = useState(false);
 
@@ -28,8 +26,6 @@ export default function SettingsPage() {
       setTeamId(savedTeamId);
       setGuestMode(isGuestDemoMode());
       setDraftTeamId("");
-      setShowBench(window.localStorage.getItem("show_bench_players") !== "false");
-      setCompactRows(window.localStorage.getItem("compact_table_rows") === "true");
     });
   }, []);
 
@@ -97,19 +93,6 @@ export default function SettingsPage() {
     setTeam(null);
   }
 
-  function updateBoolean(
-    key: "show_bench_players" | "compact_table_rows",
-    value: boolean,
-    setter: (value: boolean) => void,
-  ) {
-    window.localStorage.setItem(key, String(value));
-    savePreferencePatch({
-      ...(key === "show_bench_players" ? { showBenchPlayers: value } : {}),
-      ...(key === "compact_table_rows" ? { compactTableRows: value } : {}),
-    });
-    setter(value);
-  }
-
   async function downloadBrowserData() {
     setAccountBusy(true);
     setAccountMessage("");
@@ -131,7 +114,7 @@ export default function SettingsPage() {
 
   return (
     <div>
-      <SectionHeader title="Settings" subtitle="Team and display preferences" />
+      <SectionHeader title="Settings" subtitle="Your linked team and saved data" />
 
       <div className="space-y-6">
         <Panel title="Linked FPL team">
@@ -160,7 +143,7 @@ export default function SettingsPage() {
             <div className="mt-4 rounded-[10px] border border-violet-200 bg-violet-50 p-4">
               <div className="inline-flex rounded-full bg-violet-100 px-2.5 py-1 text-xs font-bold text-violet-800">Demo team</div>
               <p className="mt-3 text-sm text-violet-950">You are exploring a dedicated sample squad. Enter your Team ID above to replace it with personalized recommendations.</p>
-              <button type="button" onClick={disconnect} className="mt-3 text-sm font-semibold text-fpl-red">Exit demo</button>
+              <button type="button" onClick={disconnect} className="mt-3 text-sm font-semibold text-rose-700">Exit demo</button>
             </div>
           ) : teamId ? (
             <div className="mt-4 rounded-[10px] border border-fpl-border bg-fpl-raised p-4">
@@ -176,9 +159,10 @@ export default function SettingsPage() {
                   {teamError ? "Unable to load team preview." : "Loading team preview..."}
                 </div>
               )}
-              <button type="button" onClick={disconnect} className="mt-3 text-sm font-semibold text-fpl-red">
+              <button type="button" onClick={disconnect} className="mt-3 text-sm font-semibold text-rose-700">
                 Disconnect
               </button>
+              <p className="mt-2 text-xs text-secondary">This also removes your saved plans and decision history from this browser. Drafts, watchlist and preferences stay.</p>
             </div>
           ) : null}
           {accountMessage ? <p className="mt-3 text-sm text-secondary" role="status">{accountMessage}</p> : null}
@@ -192,21 +176,6 @@ export default function SettingsPage() {
           </div>
         </Panel>
 
-        <Panel title="Display preferences">
-          <div className="space-y-4">
-            <Toggle
-              label="Show bench players on squad page"
-              checked={showBench}
-              onChange={(value) => updateBoolean("show_bench_players", value, setShowBench)}
-            />
-            <Toggle
-              label="Compact table rows"
-              checked={compactRows}
-              onChange={(value) => updateBoolean("compact_table_rows", value, setCompactRows)}
-            />
-          </div>
-        </Panel>
-
         <Panel title="About">
           <div className="space-y-1 text-sm text-muted">
             <p>SquadMetric v1.0</p>
@@ -217,38 +186,5 @@ export default function SettingsPage() {
         </Panel>
       </div>
     </div>
-  );
-}
-
-function Toggle({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (value: boolean) => void;
-}) {
-  return (
-    <label className="flex items-center justify-between gap-4">
-      <span className="text-sm text-primary">{label}</span>
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        className="sr-only"
-      />
-      <span
-        className={`relative h-6 w-11 rounded-full border transition ${
-          checked ? "border-fpl-green bg-fpl-green/20" : "border-fpl-border bg-fpl-raised"
-        }`}
-      >
-        <span
-          className={`absolute top-1 h-4 w-4 rounded-full transition ${
-            checked ? "left-6 bg-fpl-green" : "left-1 bg-muted"
-          }`}
-        />
-      </span>
-    </label>
   );
 }

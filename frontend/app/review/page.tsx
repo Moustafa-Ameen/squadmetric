@@ -53,13 +53,13 @@ export default function ReviewPage() {
         <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <Summary label="Total points" value={data.summary.net_points.toFixed(0)} />
-            <Summary label="Transfer costs" value={"-" + data.summary.hit_cost.toFixed(0)} warning={data.summary.hit_cost > 0} />
+            <Summary label="Transfer costs" value={data.summary.hit_cost > 0 ? "-" + data.summary.hit_cost.toFixed(0) : "0"} warning={data.summary.hit_cost > 0} />
             <Summary label="Bench points" value={data.summary.points_on_bench.toFixed(0)} />
             <Summary label="Weeks reviewed" value={String(data.reviewed_gameweeks)} />
             <Summary label="Better alternative" value={data.summary.decision_regret.toFixed(1) + " pts"} warning={data.summary.decision_regret > 0} />
           </div>
           <Panel title="Gameweek results">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Gameweek results">
               <table className="min-w-[760px] w-full text-left text-sm">
                 <thead className="border-b border-slate-200 text-[10px] uppercase tracking-[0.08em] text-slate-500"><tr><th className="px-3 py-2">GW</th><th className="px-3 py-2">Score</th><th className="px-3 py-2">Transfer cost</th><th className="px-3 py-2">Bench</th><th className="px-3 py-2">Expected</th><th className="px-3 py-2">Better alternative</th><th className="px-3 py-2">Record</th></tr></thead>
                 <tbody>{data.gameweeks.map((row) => {

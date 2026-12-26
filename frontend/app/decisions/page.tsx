@@ -13,17 +13,18 @@ import {
   Target,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { ChipExpiryNotice } from "@/components/ChipExpiryNotice";
 import { DecisionStatusNotice } from "@/components/DecisionStatusNotice";
 import { FeedbackLink } from "@/components/FeedbackLink";
-import { ErrorState, PlannerSkeleton } from "@/components/LoadingState";
+import { PLAN_LOADING_MESSAGE, PlanErrorState, PlannerSkeleton } from "@/components/LoadingState";
 import { Panel } from "@/components/Panel";
 import { SectionHeader } from "@/components/SectionHeader";
 import { getDecisionCenter, getSeasonState } from "@/lib/api";
-import { formatChip } from "@/lib/decisionCenter";
+import { formatChip, MAX_FREE_TRANSFERS, plannedChipsNote } from "@/lib/decisionCenter";
 import { isGuestDemoMode, persistWeeklyRecommendation } from "@/lib/accountStorage";
 import { recommendationIsComplete } from "@/lib/decisionCenter";
 import { createDemoDecisionCenter } from "@/lib/demoDecision";
-import { points, positionCode } from "@/lib/format";
+import { formatDeadline, points, positionCode } from "@/lib/format";
 import {
   clearManagerStateOverride,
   readManagerStateOverride,
@@ -33,6 +34,8 @@ import type {
   DecisionCenterRecommendation,
   DecisionCenterAlternative,
   DecisionCenterResponse,
+  DecisionCenterTransfer,
+  DecisionPathStep,
   SeasonState,
 } from "@/lib/types";
 
@@ -47,6 +50,7 @@ export default function DecisionCenterPage() {
   const [bankDraft, setBankDraft] = useState("0.0");
   const [freeTransfersDraft, setFreeTransfersDraft] = useState("1");
   const [refreshToken, setRefreshToken] = useState(0);
+  const [loadedAt, setLoadedAt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,11 +74,12 @@ export default function DecisionCenterPage() {
             ? await getDecisionCenter(
                 savedTeamId,
                 3,
-                readManagerStateOverride(savedTeamId),
+                readManagerStateOverride(savedTeamId, state.next_gw ?? state.current_gw),
               )
             : null;
         if (!cancelled) {
           setData(response);
+          setLoadedAt(Date.now());
           if (response?.state_before) {
             setBankDraft(response.state_before.bank.toFixed(1));
             setFreeTransfersDraft(String(response.state_before.free_transfers));
@@ -103,9 +108,12 @@ export default function DecisionCenterPage() {
     const freeTransfers = Number(freeTransfersDraft);
     if (!Number.isFinite(bank) || bank < 0 || bank > 20) return;
     if (!Number.isInteger(freeTransfers) || freeTransfers < 0 || freeTransfers > 5) return;
+    const gameweek = seasonState?.next_gw ?? seasonState?.current_gw;
+    if (!gameweek) return;
     saveManagerStateOverride(teamId, {
       bank: Math.round(bank * 10) / 10,
       freeTransfers,
+      gameweek,
     });
     setShowStateEditor(false);
     setRefreshToken((value) => value + 1);
@@ -127,8 +135,8 @@ export default function DecisionCenterPage() {
     [recommendation],
   );
 
-  if (loading) return <PlannerSkeleton message="Building your plan. This usually takes about 15 seconds, and up to a minute when the site is busy." />;
-  if (error) return <ErrorState />;
+  if (loading) return <PlannerSkeleton message={PLAN_LOADING_MESSAGE} />;
+  if (error) return <PlanErrorState title="This Week" onRetry={() => setRefreshToken((value) => value + 1)} />;
   if (!teamId && !guestMode) {
     return (
       <div className="space-y-5">
@@ -136,8 +144,9 @@ export default function DecisionCenterPage() {
         <Panel>
           <h2 className="text-lg font-extrabold text-slate-950">Connect your FPL team first</h2>
           <p className="mt-2 text-sm leading-6 text-slate-600">
-            Add your Team ID from My Team so SquadMetric can build a legal plan around your squad and bank.
+            Add your Team ID so SquadMetric can build a legal plan around your squad and bank.
           </p>
+          <Link href="/onboarding" className="sm-primary-button mt-4 px-4 py-2.5 text-sm">Connect team</Link>
         </Panel>
       </div>
     );
@@ -163,9 +172,12 @@ export default function DecisionCenterPage() {
 
   const captain = playersById.get(recommendation.captain_id ?? -1);
   const vice = playersById.get(recommendation.vice_captain_id ?? -1);
-  const deadline = formatDate(data.deadline);
+  const deadline = formatDeadline(data.deadline);
+  const deadlinePassed = !guestMode && data.deadline ? new Date(data.deadline).getTime() < loadedAt : false;
   const firstBench = recommendation.bench_order.find((player) => positionCode(player.position) !== "GK") ?? recommendation.bench_order[0];
   const futurePlan = recommendation.future_plan ?? [];
+  // At the limit a held transfer earns nothing extra, so the page must not call it saved.
+  const atTransferLimit = (data.state_before?.free_transfers ?? 0) >= MAX_FREE_TRANSFERS;
 
   return (
     <div className="space-y-6">
@@ -173,17 +185,26 @@ export default function DecisionCenterPage() {
 
       {guestMode ? <div className="flex flex-col gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-950 sm:flex-row sm:items-center sm:justify-between"><span><strong>Demo plan:</strong> this shows how SquadMetric explains a real weekly decision.</span><Link href="/onboarding" className="shrink-0 font-extrabold text-violet-700">Use my team →</Link></div> : null}
 
+      <ChipExpiryNotice
+        expiry={data.chip_expiry}
+        note={[
+          recommendation.chip_action === "save" ? "SquadMetric doesn't suggest one for this gameweek." : null,
+          plannedChipsNote(futurePlan),
+        ].filter(Boolean).join(" ")}
+        linkToGuide
+      />
+
       <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.08)]">
         <div className="flex flex-col gap-4 border-b border-slate-200 bg-gradient-to-r from-emerald-50 via-white to-violet-50 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
           <div>
             <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.14em] text-emerald-700">
-              <Check className="h-4 w-4" /> Ready for the deadline
+              <Check className="h-4 w-4" /> {deadlinePassed ? "This deadline has passed" : "Ready for the deadline"}
             </div>
             <h2 className="mt-2 text-2xl font-black tracking-[-0.03em] text-slate-950">
-              {planHeadline(recommendation)}
+              {planHeadline(recommendation, atTransferLimit)}
               {recommendation.hit_recommended ? ` and take a -${recommendation.hit_cost}` : ""}
             </h2>
-            <p className="mt-1 text-sm text-slate-600">{primaryExplanation(recommendation, data.horizon)}</p>
+            <p className="mt-1 text-sm text-slate-600">{primaryExplanation(recommendation, data.horizon, atTransferLimit)}</p>
           </div>
           <span className={`w-fit rounded-full px-3 py-1.5 text-xs font-extrabold ${confidenceStyle(recommendation.confidence)}`}>
             {confidenceLabel(recommendation.confidence)} confidence
@@ -196,7 +217,7 @@ export default function DecisionCenterPage() {
           <PlanAction
             icon={<RefreshCw className="h-5 w-5" />}
             eyebrow="Transfer"
-            title={transferTitle(recommendation)}
+            title={transferTitle(recommendation, atTransferLimit)}
             detail={recommendation.hit_recommended ? `Includes a -${recommendation.hit_cost} hit` : "No points hit"}
             tone="violet"
           />
@@ -237,6 +258,7 @@ export default function DecisionCenterPage() {
             <span className="ml-1 text-xs text-slate-600">
               {guestMode ? "Fixed sample state." : data.manager_state_confirmation?.bank_source === "user_override" ? "Confirmed by you." : "Reconstructed from public FPL history."}
             </span>
+            {!guestMode ? <span className="mt-1 block text-xs text-slate-600">FPL keeps transfers you’ve already made this gameweek private until the deadline, so this plan can’t include them.</span> : null}
           </div>
           {!guestMode ? <button type="button" onClick={() => setShowStateEditor((value) => !value)} className="inline-flex items-center gap-2 text-sm font-extrabold text-violet-700 hover:text-violet-900">
             <Settings2 className="h-4 w-4" /> Correct this
@@ -297,10 +319,10 @@ export default function DecisionCenterPage() {
             </summary>
             <div className="border-t border-slate-200 px-5 py-5 sm:px-6">
               <div className="rounded-2xl bg-slate-50 p-4 text-sm leading-6 text-slate-700">
-                {decisionReason(recommendation, data.horizon)}
+                {decisionReason(recommendation, data.horizon, atTransferLimit)}
               </div>
               <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                <QuickFact label="Do nothing" value={`${points(data.no_action?.expected_horizon_points ?? 0)} pts`} />
+                <QuickFact label="Wait this week" value={`${points(data.no_action?.expected_horizon_points ?? 0)} pts`} />
                 <QuickFact label="Recommended plan" value={`${points(recommendation.expected_horizon_points)} pts`} />
                 <QuickFact label="Expected difference" value={`${signed(recommendation.gain_vs_no_action)} pts`} positive={recommendation.gain_vs_no_action > 0} />
               </div>
@@ -315,7 +337,7 @@ export default function DecisionCenterPage() {
                     {futurePlan.map((step) => (
                       <div key={step.gameweek} className="flex flex-col justify-between gap-1 rounded-xl bg-slate-50 px-3 py-2 text-sm sm:flex-row sm:items-center">
                         <strong className="text-slate-950">GW{step.gameweek}</strong>
-                        <span className="text-slate-600">{step.transfers.length ? step.transfers.map((move) => `${move.outgoing_name} → ${move.incoming_name}`).join(", ") : "Currently projects as a roll"}</span>
+                        <span className="text-slate-600">{describeStep(step)}</span>
                       </div>
                     ))}
                   </div>
@@ -335,6 +357,9 @@ export default function DecisionCenterPage() {
               <ChevronDown className="h-5 w-5 text-slate-400 transition group-open:rotate-180" />
             </summary>
             <div className="space-y-2 border-t border-slate-200 px-5 py-5 sm:px-6">
+              <p className="text-xs leading-5 text-slate-500">
+                Points gained over {data.horizon} gameweeks compared with banking the transfer. The ranking also counts saved transfers, money left and risk, so an option can show more points and still rank lower.
+              </p>
               {(data.alternatives ?? []).slice(0, 3).map((alternative, index) => (
                 <AlternativeRow key={alternative.branch_id} alternative={alternative} rank={index + 2} />
               ))}
@@ -356,9 +381,9 @@ function replacesTransfers(chip: string): boolean {
   return chip === "wildcard" || chip === "freehit";
 }
 
-function planHeadline(recommendation: DecisionCenterRecommendation): string {
+function planHeadline(recommendation: DecisionCenterRecommendation, atTransferLimit: boolean): string {
   if (replacesTransfers(recommendation.chip_action)) return `Play your ${formatChip(recommendation.chip_action)}`;
-  const moves = recommendation.transfers.length ? "Make the transfer" : "Bank the transfer";
+  const moves = recommendation.transfers.length ? "Make the transfer" : atTransferLimit ? "Make no transfer" : "Bank the transfer";
   return recommendation.chip_action === "save" ? moves : `${moves} and play ${formatChip(recommendation.chip_action)}`;
 }
 
@@ -407,10 +432,19 @@ function InfoPill({ icon, text }: { icon: React.ReactNode; text: string }) {
   return <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 shadow-sm">{icon}{text}</span>;
 }
 
+function describeMoves(transfers: DecisionCenterTransfer[], chip: string | null | undefined, whenEmpty: string): string {
+  const playsChip = Boolean(chip && chip !== "save");
+  const moves = transfers.map((move) => `${move.outgoing_name} → ${move.incoming_name}`).join(", ");
+  if (!playsChip) return moves || whenEmpty;
+  return `Play ${formatChip(chip as string)}${moves ? `, ${moves}` : ""}`;
+}
+
+function describeStep(step: DecisionPathStep): string {
+  return describeMoves(step.transfers, step.chip, "Currently projects as a roll");
+}
+
 function AlternativeRow({ alternative, rank }: { alternative: DecisionCenterAlternative; rank: number }) {
-  const label = alternative.transfers.length
-    ? alternative.transfers.map((move) => `${move.outgoing_name} → ${move.incoming_name}`).join(", ")
-    : "Bank the transfer";
+  const label = describeMoves(alternative.transfers, alternative.chip, "Bank the transfer");
   return (
     <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
       <div className="flex items-start justify-between gap-3">
@@ -426,9 +460,9 @@ function AlternativeRow({ alternative, rank }: { alternative: DecisionCenterAlte
   );
 }
 
-function transferTitle(recommendation: NonNullable<DecisionCenterResponse["recommendation"]>): string {
+function transferTitle(recommendation: NonNullable<DecisionCenterResponse["recommendation"]>, atTransferLimit = false): string {
   if (replacesTransfers(recommendation.chip_action)) return `${formatChip(recommendation.chip_action)} replaces transfers`;
-  if (!recommendation.transfers.length) return "Save it for next week";
+  if (!recommendation.transfers.length) return atTransferLimit ? "No transfer this week" : "Save it for next week";
   if (recommendation.transfers.length > 1) return `${recommendation.transfers.length} linked transfers`;
   return recommendation.transfers
     .map((transfer) => `${transfer.outgoing_name ?? "Player"} → ${transfer.incoming_name ?? "Player"}`)
@@ -436,42 +470,41 @@ function transferTitle(recommendation: NonNullable<DecisionCenterResponse["recom
 }
 
 function chipExplanation(recommendation: NonNullable<DecisionCenterResponse["recommendation"]>, horizon: number): string {
-  return `This plan, including your ${formatChip(recommendation.chip_action)}, projects ${signed(recommendation.gain_vs_no_action)} points compared with doing nothing across the next ${horizon} gameweeks.`;
+  return `This plan, including your ${formatChip(recommendation.chip_action)}, projects ${signed(recommendation.gain_vs_no_action)} points across the next ${horizon} gameweeks compared with waiting this week.`;
 }
 
-function primaryExplanation(recommendation: NonNullable<DecisionCenterResponse["recommendation"]>, horizon: number): string {
+function transferLimitExplanation(horizon: number): string {
+  return `The legal moves available now score lower than keeping your ${MAX_FREE_TRANSFERS} free transfers for later in the next ${horizon} gameweeks. You're at the limit, so waiting doesn't add another one.`;
+}
+
+function primaryExplanation(recommendation: NonNullable<DecisionCenterResponse["recommendation"]>, horizon: number, atTransferLimit: boolean): string {
   if (recommendation.chip_action !== "save") {
     return chipExplanation(recommendation, horizon);
   }
   if (recommendation.transfers.length) {
     return `Projected to gain ${signed(recommendation.gain_vs_no_action)} points across the next ${horizon} gameweeks.`;
   }
+  if (atTransferLimit) return transferLimitExplanation(horizon);
   return `Keeping the free transfer is worth more than the legal moves currently available across the next ${horizon} gameweeks.`;
 }
 
-function decisionReason(recommendation: NonNullable<DecisionCenterResponse["recommendation"]>, horizon: number): string {
+function decisionReason(recommendation: NonNullable<DecisionCenterResponse["recommendation"]>, horizon: number, atTransferLimit: boolean): string {
   if (recommendation.chip_action !== "save") {
     return chipExplanation(recommendation, horizon);
   }
   if (!recommendation.transfers.length) {
+    if (atTransferLimit) return transferLimitExplanation(horizon);
     return `Keeping the transfer is projected to be more useful than the moves currently available after comparing the next ${horizon} gameweeks, money in the bank and the extra flexibility next week.`;
   }
   const move = transferTitle(recommendation);
   const hit = recommendation.hit_recommended
     ? ` Even after the -${recommendation.hit_cost} cost, it remains the strongest legal plan.`
     : " It uses only your available free transfers, so there is no points deduction.";
-  return `${move} is the strongest legal move and projects ${signed(recommendation.gain_vs_no_action)} points more than doing nothing.${hit}`;
+  return `${move} is the strongest legal move and projects ${signed(recommendation.gain_vs_no_action)} points more than waiting this week.${hit}`;
 }
 
 function signed(value: number): string {
   return `${value > 0 ? "+" : ""}${value.toFixed(1)}`;
-}
-
-function formatDate(value?: string | null): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
 function confidenceLabel(value: "low" | "medium" | "high"): string {

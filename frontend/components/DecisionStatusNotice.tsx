@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2, DatabaseZap, History } from "lucide-react";
 import { decisionStatusLabel, predictionLagMessage, recommendationsAreReady, squadAccessMessage } from "@/lib/decisionState";
 import type { PredictionLag, SquadAccessState } from "@/lib/decisionState";
+import { formatDeadline } from "@/lib/format";
 import type { SeasonState } from "@/lib/types";
 
 export function DecisionStatusNotice({
@@ -78,6 +79,18 @@ export function PredictionLagNotice({ lag }: { lag: PredictionLag }) {
     >
       <History className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" />
       <span>{predictionLagMessage(lag)}</span>
+    </div>
+  );
+}
+
+export function SavedCopyNotice({ since }: { since: string }) {
+  return (
+    <div
+      className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-950"
+      role="status"
+    >
+      <History className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+      <span>FPL’s data service isn’t responding, so prices and injury news are from {formatDeadline(since)}. Check FPL before you act.</span>
     </div>
   );
 }

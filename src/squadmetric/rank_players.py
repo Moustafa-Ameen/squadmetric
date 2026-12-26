@@ -241,6 +241,22 @@ def add_preseason_priors(
     )
 
 
+def restore_official_season_stats(
+    players: pd.DataFrame, official: pd.DataFrame
+) -> pd.DataFrame:
+    """Undo the preseason stand-ins for stats FPL reports itself in season.
+
+    The minutes prior stays, because forecasts use it for players who have not
+    featured yet.
+    """
+
+    output = players.copy()
+    by_id = official.set_index("element_id")
+    for column in ("form", "points_per_game", "value_score"):
+        output[column] = output["element_id"].map(by_id[column])
+    return output
+
+
 def _apply_new_player_priors(players: pd.DataFrame) -> pd.DataFrame:
     output = players.copy()
     missing = output["prior_source"].isin(

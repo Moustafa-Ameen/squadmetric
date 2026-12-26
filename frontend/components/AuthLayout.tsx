@@ -10,7 +10,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
         <aside className="auth-story hidden flex-col justify-center gap-10 overflow-hidden bg-slate-950 p-10 text-white lg:flex xl:p-14">
           <div className="relative z-10 max-w-lg">
             <div className="inline-flex rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-emerald-300">A clearer way to play</div>
-            <h2 className="mt-6 text-4xl font-black tracking-[-0.045em] xl:text-5xl">One recommendation. Two alternatives. Your decision.</h2>
+            <h2 className="mt-6 text-4xl font-black tracking-[-0.045em] xl:text-5xl">One recommendation. Clear alternatives. Your decision.</h2>
             <p className="mt-5 text-base leading-7 text-slate-300">SquadMetric prioritizes what matters before the deadline and keeps the deeper analysis within reach—not in your way.</p>
           </div>
           <p className="relative z-10 max-w-lg text-xs leading-5 text-slate-400">Independent fantasy football analytics. Not affiliated with or endorsed by the Premier League.</p>

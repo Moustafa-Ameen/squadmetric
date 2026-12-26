@@ -1,7 +1,9 @@
 import asyncio
 import hashlib
 import json
+import logging
 from copy import deepcopy
+from datetime import UTC, datetime
 from time import monotonic
 from typing import Annotated, Any
 
@@ -14,10 +16,10 @@ from api.chip_recommendations import (
     projection_frames,
     squad_frame,
 )
-from api.chip_tracking import build_chip_status
+from api.chip_tracking import build_chip_expiry, build_chip_status
 from api.live_projection_service import current_player_rows, live_projection_rows
 from api.manager_state import build_manager_decision_state
-from api.readiness import require_live_artifacts
+from api.readiness import require_internal_caller, require_live_artifacts
 from api.recommendation_policy import proactive_chip_recommendations_enabled
 from api.routers.fixtures import fixture_source_state
 from api.routers.fpl_live import (
@@ -61,10 +63,17 @@ router = APIRouter(
 )
 ACTIVE_PORTFOLIO = get_production_portfolio()
 DECISION_CENTER_CACHE_SECONDS = 300.0
+DECISION_CENTER_CACHE_MAX_ENTRIES = 100
 _DECISION_CENTER_CACHE: dict[
     tuple[int, int, float | None, int | None],
     tuple[float, dict[str, Any]],
 ] = {}
+_DECISION_CENTER_REQUESTS: dict[
+    tuple[int, int, float | None, int | None], asyncio.Task[dict[str, Any]]
+] = {}
+# There is one CPU. Solving one squad at a time gets every visitor an answer
+# sooner than letting several searches slow each other down.
+_SOLVER_LOCK = asyncio.Lock()
 
 
 class ProvisionalTeamRequest(BaseModel):
@@ -73,7 +82,70 @@ class ProvisionalTeamRequest(BaseModel):
     free_transfers: int = Field(default=1, ge=0, le=5)
 
 
-@router.get("/planner")
+async def _owned_squad_picks(team_id: int, gameweek: int) -> dict[str, Any]:
+    """Return the squad the manager still owns after ``gameweek``.
+
+    FPL puts the earlier squad back after a Free Hit, so the published picks for
+    that Gameweek are a team the manager no longer has.
+    """
+
+    picks = await fpl_client.get_team_picks(team_id, gameweek)
+    while picks.get("active_chip") == "freehit" and gameweek > 1:
+        gameweek -= 1
+        picks = await fpl_client.get_team_picks(team_id, gameweek)
+    return picks
+
+
+def _season_start_prices(bootstrap: dict[str, Any]) -> dict[int, float]:
+    return {
+        int(player["id"]): (player["now_cost"] - player["cost_change_start"]) / 10
+        for player in bootstrap.get("elements", [])
+        if player.get("now_cost") is not None
+        and player.get("cost_change_start") is not None
+    }
+
+
+def _deadline_passed(deadline: str | None) -> bool:
+    return bool(deadline) and datetime.fromisoformat(
+        str(deadline).replace("Z", "+00:00")
+    ) <= datetime.now(UTC)
+
+
+def _solve_decision(
+    beam: DeterministicBeamPlanner,
+    *,
+    squad: Any,
+    predictions: Any,
+    bank: float,
+    free_transfers: int,
+    chip_state: ChipState,
+    include_evidence: bool,
+    **inputs: Any,
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    action = beam.decide(
+        squad=squad,
+        predictions=predictions.copy(),
+        bank=bank,
+        free_transfers=free_transfers,
+        chip_state=chip_state,
+        **inputs,
+    )
+    decision = _decision_payload(action, squad, predictions)
+    if not include_evidence:
+        return decision, None
+    return decision, _decision_evidence_payload(
+        selected_action=action,
+        root_actions=beam.last_evidence_actions or beam.last_root_actions,
+        squad=squad,
+        predictions=predictions,
+        bank=bank,
+        free_transfers=free_transfers,
+        chip_state=chip_state,
+        planner=beam,
+    )
+
+
+@router.get("/planner", dependencies=[Depends(require_internal_caller)])
 async def planner(
     team_id: int | None = Query(default=None),
     horizon: int = Query(default=3, ge=1, le=8),
@@ -129,14 +201,40 @@ async def planner(
 
     current_gameweek = _current_gameweek_from_bootstrap(bootstrap) or 1
     start_gameweek = _next_gameweek_from_bootstrap(bootstrap) or min(current_gameweek + 1, 38)
+    deadline = next(
+        (
+            event.get("deadline_time")
+            for event in bootstrap.get("events", [])
+            if int(event.get("id") or 0) == start_gameweek
+        ),
+        None,
+    )
+    if _deadline_passed(deadline):
+        # FPL takes a while to open the next Gameweek. Until it does, any plan
+        # would be for a Gameweek the manager can no longer change.
+        return {
+            "team_id": team_id,
+            "season_state": season_state,
+            "fpl_api_season": _season_label_from_bootstrap(bootstrap),
+            "start_gameweek": start_gameweek,
+            "horizon": horizon,
+            "deadline": deadline,
+            "decision": None,
+            "decision_error": (
+                f"The GW{start_gameweek} deadline has passed. Your next plan will be "
+                f"ready once FPL opens GW{start_gameweek + 1}."
+                if start_gameweek < 38
+                else "The GW38 deadline has passed, so there are no more plans this season."
+            ),
+        }
     squad_gameweek = max(1, start_gameweek - 1)
     team_entry, picks_payload, team_history, team_transfers = await asyncio.gather(
         fpl_client.get_team(team_id),
-        fpl_client.get_team_picks(team_id, squad_gameweek),
+        _owned_squad_picks(team_id, squad_gameweek),
         fpl_client.get_team_history(team_id),
         fpl_client.get_team_transfers(team_id),
     )
-    history = data_service.serving_player_gw()
+    history = await asyncio.to_thread(data_service.serving_player_gw)
 
     player_rows = _current_player_rows(bootstrap)
     if not player_rows:
@@ -207,6 +305,7 @@ async def planner(
         max_free_transfers=int(rules.max_free_transfers or 5),
         started_event=team_entry.get("started_event"),
         last_deadline_bank=team_entry.get("last_deadline_bank"),
+        season_start_prices=_season_start_prices(bootstrap),
     )
     decision_bank = (
         round(float(bank_override), 1)
@@ -240,8 +339,12 @@ async def planner(
     decision_evidence = None
     decision_error = None
     decision_squad = squad_frame(effective_picks, projected_players)
-    transfer_frames = projection_frames(projected_players)
-    chip_frames = projection_frames(chip_projected_players)
+    transfer_frames, chip_frames = await asyncio.to_thread(
+        lambda: (
+            projection_frames(projected_players),
+            projection_frames(chip_projected_players),
+        )
+    )
     current_predictions = transfer_frames.get(start_gameweek)
     if (
         manager_state.price_basis_complete
@@ -256,41 +359,38 @@ async def planner(
                 free_transfers=decision_free_transfers,
                 allow_chips=allow_personalized_chips,
             )
-            action = await asyncio.to_thread(
-                beam.decide,
-                gameweek=start_gameweek,
-                squad=decision_squad,
-                bank=decision_bank or 0.0,
-                free_transfers=decision_free_transfers,
-                chip_state=chip_state,
-                predictions=current_predictions.copy(),
-                future_predictions={
-                    gameweek: frame.copy()
-                    for gameweek, frame in transfer_frames.items()
-                    if gameweek > start_gameweek
-                },
-                chip_predictions=chip_frames.get(start_gameweek, current_predictions).copy(),
-                future_chip_predictions={
-                    gameweek: frame.copy()
-                    for gameweek, frame in chip_frames.items()
-                    if gameweek > start_gameweek
-                },
-                rules=rules,
-            )
-            decision = _decision_payload(action, decision_squad, current_predictions)
-            if include_evidence:
-                decision_evidence = _decision_evidence_payload(
-                    selected_action=action,
-                    root_actions=beam.last_evidence_actions or beam.last_root_actions,
+            async with _SOLVER_LOCK:
+                decision, decision_evidence = await asyncio.to_thread(
+                    _solve_decision,
+                    beam,
+                    gameweek=start_gameweek,
                     squad=decision_squad,
-                    predictions=current_predictions,
                     bank=decision_bank or 0.0,
                     free_transfers=decision_free_transfers,
                     chip_state=chip_state,
-                    planner=beam,
+                    predictions=current_predictions,
+                    include_evidence=include_evidence,
+                    future_predictions={
+                        gameweek: frame.copy()
+                        for gameweek, frame in transfer_frames.items()
+                        if gameweek > start_gameweek
+                    },
+                    chip_predictions=chip_frames.get(
+                        start_gameweek, current_predictions
+                    ).copy(),
+                    future_chip_predictions={
+                        gameweek: frame.copy()
+                        for gameweek, frame in chip_frames.items()
+                        if gameweek > start_gameweek
+                    },
+                    rules=rules,
                 )
-        except (ValueError, KeyError, IndexError) as exc:
-            decision_error = str(exc)
+        except (ValueError, KeyError, IndexError):
+            logging.exception("The planner could not build a decision")
+            decision_error = (
+                "SquadMetric couldn't build a legal plan for this squad, so there is "
+                "no advice this week."
+            )
     elif not manager_state.price_basis_complete:
         decision_error = (
             "Exact purchase-price history is unavailable for player IDs "
@@ -324,14 +424,6 @@ async def planner(
 
     settings = bootstrap.get("game_settings", {})
     manifest = load_current_artifact_manifest() or {}
-    deadline_event = next(
-        (
-            event
-            for event in bootstrap.get("events", [])
-            if int(event.get("id") or 0) == start_gameweek
-        ),
-        {},
-    )
     player_pool = [
         _pool_row(player, projections_by_id[player["element_id"]])
         for player in player_rows
@@ -397,7 +489,8 @@ async def planner(
         "data_cutoff": manifest.get("data_cutoff"),
         "bootstrap_hash": manifest.get("bootstrap_hash"),
         "fixtures_hash": manifest.get("fixtures_hash"),
-        "deadline": deadline_event.get("deadline_time"),
+        "deadline": deadline,
+        "chip_expiry": build_chip_expiry(bootstrap, chip_status),
         "assumption": (
             "Projections assume current form and role continue; "
             "fixture context changes by gameweek."
@@ -449,22 +542,41 @@ async def decision_center(
         int(free_transfers_override) if free_transfers_override is not None else None,
     )
     cached = _DECISION_CENTER_CACHE.get(cache_key)
-    if cached is not None and monotonic() - cached[0] < DECISION_CENTER_CACHE_SECONDS:
+    if (
+        cached is not None
+        and monotonic() - cached[0] < DECISION_CENTER_CACHE_SECONDS
+        and not _deadline_passed(cached[1].get("deadline"))
+    ):
         return deepcopy(cached[1])
 
-    payload = await planner(
-        team_id=team_id,
-        horizon=horizon,
-        include_evidence=True,
-        bank_override=bank_override,
-        free_transfers_override=free_transfers_override,
-    )
+    request = _DECISION_CENTER_REQUESTS.get(cache_key)
+    if request is None:
+        request = asyncio.create_task(
+            planner(
+                team_id=team_id,
+                horizon=horizon,
+                include_evidence=True,
+                bank_override=bank_override,
+                free_transfers_override=free_transfers_override,
+            )
+        )
+        _DECISION_CENTER_REQUESTS[cache_key] = request
+    try:
+        payload = await request
+    finally:
+        if _DECISION_CENTER_REQUESTS.get(cache_key) is request:
+            _DECISION_CENTER_REQUESTS.pop(cache_key, None)
     response = _decision_center_payload(payload)
+    _DECISION_CENTER_CACHE.pop(cache_key, None)
     _DECISION_CENTER_CACHE[cache_key] = (monotonic(), deepcopy(response))
+    while len(_DECISION_CENTER_CACHE) > DECISION_CENTER_CACHE_MAX_ENTRIES:
+        _DECISION_CENTER_CACHE.pop(next(iter(_DECISION_CENTER_CACHE)))
     return response
 
 
-@router.post("/provisional-team-rating")
+@router.post(
+    "/provisional-team-rating", dependencies=[Depends(require_internal_caller)]
+)
 async def provisional_team_rating(request: ProvisionalTeamRequest) -> dict[str, Any]:
     """Rate an OCR-imported squad without claiming it is an official team link."""
 
@@ -649,6 +761,7 @@ def _decision_center_payload(payload: dict[str, Any]) -> dict[str, Any]:
         "chip_model": payload.get("chip_model"),
         "rating": payload.get("rating"),
         "manager_state_confirmation": payload.get("manager_state_confirmation"),
+        "chip_expiry": payload.get("chip_expiry"),
     }
     decision = payload.get("decision")
     evidence = payload.get("decision_evidence") or {}
@@ -906,7 +1019,15 @@ def _decision_center_player(
         "position": player.get("position"),
         "price": player.get("price"),
         "expected_points": projection.get("projected_points", 0.0),
-        "start_likelihood": player.get("start_likelihood"),
+        # The forecast's own chance, not the season's share of minutes.
+        "start_likelihood": max(
+            (
+                fixture["start_likelihood"]
+                for fixture in projection.get("fixtures", [])
+                if fixture.get("start_likelihood") is not None
+            ),
+            default=player.get("start_likelihood"),
+        ),
         "blank": projection.get("blank", False),
         "double": projection.get("double", False),
     }
@@ -1270,6 +1391,7 @@ def _path_payload(path) -> list[dict[str, Any]]:
         output.append(
             {
                 "gameweek": int(step.gameweek),
+                "chip": step.chip,
                 "transfers": [
                     {
                         "outgoing_id": move.outgoing_id,

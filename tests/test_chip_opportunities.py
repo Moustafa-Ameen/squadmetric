@@ -158,3 +158,37 @@ def test_free_hit_requires_a_published_blank_or_double_gameweek():
 
     assert free_hit["recommended_gameweek"] == 6
     assert set(free_hit["primary_candidate"]["blank_teams"]) == {"Gamma", "Delta"}
+
+
+def test_a_window_in_the_next_chip_set_also_shows_the_best_week_before_expiry():
+    bootstrap = {
+        **_bootstrap(),
+        "chips": [
+            {"name": "3xc", "start_event": 1, "stop_event": 5},
+            {"name": "3xc", "start_event": 6, "stop_event": 38},
+        ],
+    }
+    opportunities = build_chip_opportunities(
+        bootstrap, _fixtures(), _projected_players(), target_gameweek=5
+    )
+    by_chip = {row["chip_type"]: row for row in opportunities}
+
+    assert by_chip["3xc"]["recommended_gameweek"] == 6
+    assert by_chip["3xc"]["before_expiry"]["last_gameweek"] == 5
+    assert by_chip["3xc"]["before_expiry"]["candidate"]["gameweek"] == 5
+    assert by_chip["bboost"]["before_expiry"] is None
+
+
+def test_no_window_is_suggested_after_the_last_gameweek():
+    # Projections always cover eight weeks, so late in the season they run past 38.
+    players = _projected_players()
+    for player in players:
+        for projection in player["projections"]:
+            projection["gameweek"] += 33
+    opportunities = build_chip_opportunities(
+        _bootstrap(), [], players, target_gameweek=38
+    )
+
+    suggested = {row["chip_type"]: row["recommended_gameweek"] for row in opportunities}
+    assert suggested["3xc"] == 38
+    assert all(week is None or week <= 38 for week in suggested.values())

@@ -118,3 +118,50 @@ def test_manager_state_uses_transfer_cost_then_opening_price_and_derives_sale():
     assert by_id[10]["selling_price"] == 52
     assert by_id[11]["purchase_price"] == 60
     assert by_id[11]["selling_price"] == 60
+
+
+def _state_with_one_owned_player(**overrides):
+    arguments = {
+        "target_gameweek": 17,
+        "picks": [{"element": 7, "position": 1}],
+        "team_history": {
+            "current": [{"event": 1, "event_transfers": 0}],
+            "chips": [{"name": "freehit", "event": 16}],
+        },
+        "transfers": [],
+        "projected_players": [{"element_id": 7, "price": 6.0}],
+        "serving_history": pd.DataFrame(
+            {
+                "season": ["2026-27"],
+                "gameweek": [1],
+                "player_id": [7],
+                "price_before_deadline": [5.0],
+            }
+        ),
+        "max_free_transfers": 5,
+    }
+    return build_manager_decision_state(**{**arguments, **overrides})
+
+
+def test_free_hit_moves_never_become_a_purchase_price():
+    state = _state_with_one_owned_player(
+        transfers=[
+            {"event": 16, "element_out": 9, "element_in": 7, "element_in_cost": 59}
+        ]
+    )
+
+    assert state.picks[0]["purchase_price"] == 50
+    assert state.picks[0]["selling_price"] == 55
+
+
+def test_season_start_price_covers_a_player_missing_from_the_gw1_rows():
+    without_row = {"serving_history": pd.DataFrame()}
+
+    assert not _state_with_one_owned_player(**without_row).price_basis_complete
+    state = _state_with_one_owned_player(**without_row, season_start_prices={7: 5.2})
+    assert state.price_basis_complete
+    assert state.picks[0]["purchase_price"] == 52
+    # Someone who joined later may have paid a different price.
+    assert not _state_with_one_owned_player(
+        **without_row, season_start_prices={7: 5.2}, started_event=5
+    ).price_basis_complete

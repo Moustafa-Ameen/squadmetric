@@ -1,4 +1,8 @@
-from api.chip_tracking import build_chip_status, filter_actionable_chip_alerts
+from api.chip_tracking import (
+    build_chip_expiry,
+    build_chip_status,
+    filter_actionable_chip_alerts,
+)
 
 
 def _bootstrap():
@@ -56,3 +60,48 @@ def test_chip_alerts_skip_used_or_closed_chip_slots():
     )
 
     assert [alert["chip"] for alert in alerts] == ["Wildcard"]
+
+
+def _expiry(played, gameweek, season_state="in_season"):
+    bootstrap = {
+        "chips": [
+            {"id": 1, "name": "wildcard", "start_event": 2, "stop_event": 19},
+            {"id": 2, "name": "wildcard", "start_event": 20, "stop_event": 38},
+            {"id": 3, "name": "freehit", "start_event": 2, "stop_event": 19},
+            {"id": 4, "name": "bboost", "start_event": 1, "stop_event": 19},
+            {"id": 5, "name": "3xc", "start_event": 1, "stop_event": 19},
+        ],
+        "events": [{"id": 19, "deadline_time": "2027-01-01T18:30:00Z"}],
+    }
+    status = build_chip_status(
+        bootstrap, {"chips": played}, gameweek, season_state=season_state
+    )
+    return build_chip_expiry(bootstrap, status)
+
+
+def test_chip_expiry_lists_unused_chips_and_how_many_must_be_lost():
+    expiry = _expiry([], 17)
+
+    assert {chip["chip_type"] for chip in expiry["chips"]} == {
+        "wildcard",
+        "freehit",
+        "bboost",
+        "3xc",
+    }
+    assert expiry["last_gameweek"] == 19
+    assert expiry["deadline"] == "2027-01-01T18:30:00Z"
+    assert expiry["gameweeks_left"] == 3
+    assert expiry["minimum_lost"] == 1
+
+
+def test_chip_expiry_skips_used_chips_and_stays_quiet_until_it_matters():
+    expiry = _expiry([{"name": "wildcard", "event": 8}, {"name": "3xc", "event": 9}], 19)
+    assert [chip["chip_type"] for chip in expiry["chips"]] == ["bboost", "freehit"]
+    assert expiry["gameweeks_left"] == 1
+    assert expiry["minimum_lost"] == 1
+
+    assert _expiry([], 15) is None
+    assert _expiry([], 16) is not None
+    # GW20 opens a new chip set that lasts to the end of the season.
+    assert _expiry([], 20) is None
+    assert _expiry([], 17, season_state="pre_season") is None

@@ -34,6 +34,7 @@ from squadmetric.live_model_training import (
 from squadmetric.rank_players import (
     add_preseason_priors,
     add_rule_based_scores,
+    restore_official_season_stats,
     save_ranked_players,
 )
 from squadmetric.season_rules import (
@@ -146,7 +147,10 @@ def refresh_current_season(
     players["bootstrap_hash"] = payload_hash(bootstrap_payload)
     players["data_cutoff"] = timestamp
     history = load_historical_player_gameweeks()
+    official = players
     players = add_preseason_priors(players, history)
+    if any(event.get("finished") for event in bootstrap_payload.get("events", [])):
+        players = restore_official_season_stats(players, official)
     ranked = add_rule_based_scores(players)
     save_players(players, PLAYERS_CURRENT_PATH)
     save_ranked_players(ranked, PLAYERS_RANKED_PATH)

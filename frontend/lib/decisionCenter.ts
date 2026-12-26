@@ -1,4 +1,15 @@
-import type { DecisionCenterRecommendation } from "./types";
+import type { DecisionCenterRecommendation, DecisionPathStep } from "./types";
+
+export const MAX_FREE_TRANSFERS = 5;
+
+/** Chips the current plan would play in later gameweeks, or null when it plays none. */
+export function plannedChipsNote(futurePlan: DecisionPathStep[]): string | null {
+  const planned = futurePlan
+    .filter((step) => step.chip)
+    .map((step) => `${formatChip(step.chip as string)} in GW${step.gameweek}`);
+  if (!planned.length) return null;
+  return `The current plan plays ${planned.join(" and ")}. That is rechecked every week.`;
+}
 
 export function decisionHeadline(recommendation: DecisionCenterRecommendation): string {
   const transfer = recommendation.transfer_count === 0

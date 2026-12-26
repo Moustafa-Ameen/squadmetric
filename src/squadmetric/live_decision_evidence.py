@@ -559,8 +559,10 @@ def _write_immutable(path: Path, payload: Mapping[str, Any]) -> None:
 
 def _capture_live(team_id: int | None, root: Path) -> dict[str, Any]:
     from api.main import app
+    from api.readiness import require_internal_caller
     from fastapi.testclient import TestClient
 
+    app.dependency_overrides[require_internal_caller] = lambda: None
     with TestClient(app) as client:
         season_response = client.get("/api/fpl/season-state")
         season_response.raise_for_status()
