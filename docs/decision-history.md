@@ -241,6 +241,31 @@ Replays, where unchanged code first reproduced the published 2,191 and 2,283 exa
 - Tables record which rule they follow. An old completed-season table converts itself
   when loaded, and training refuses to mix the two meanings.
 
+## Team grade measured on one basis (December 2026)
+
+The My Team grade compared a squad's full plan, including later transfers and chips,
+with a best same-budget squad that was given neither. In 32 public squads every grade
+was too high, by 18 projected points on average, and 29 letters were wrong.
+
+- Both sides are now the best XI and captain in each of the next three Gameweeks, with
+  no later transfers or chips. The grade after the plan uses the squad this week's
+  advice leaves behind, less any hit. A Free Hit squad does not count, because it does
+  not stay.
+- The old letter boundaries only looked sensible because of the inflated totals. The
+  grade is now the percentage behind the best squad found: A+ up to 2%, one step down
+  for each further 2% to C- at 18%, then D to 22%, E to 28% and F.
+- Boundaries were set on 90 public teams picked at random, graded for GW17-19:
+
+| | Best tenth | Best quarter | Typical | Worst quarter | Worst tenth |
+|---|---:|---:|---:|---:|---:|
+| Percent behind | 3.5 | 5.2 | 9.7 | 14.5 | 22.2 |
+| Grade | A | A- | B | C | E |
+
+- The gap ranks teams almost the same way for GW19-21 and GW21-23 (correlation 0.98),
+  and it is smaller for managers with a better overall rank: 5.1%, 9.7% and 17.4%
+  behind for the top, middle and bottom third.
+- The grade describes projected strength, not a percentile or a predicted rank.
+
 ## Consumer tournament ledger
 
 The final consumer tournament changed one assignment at a time against the frozen

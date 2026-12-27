@@ -432,22 +432,6 @@ async def planner(
 
     rating = None
     if len(decision_squad) == 15 and transfer_frames:
-        selected_branch = next(
-            (
-                branch
-                for branch in _optimized_evidence_branches(decision_evidence or {})
-                if branch.get("selected")
-            ),
-            None,
-        )
-        no_action_branch = next(
-            (
-                branch
-                for branch in _optimized_evidence_branches(decision_evidence or {})
-                if branch.get("chip") is None and int(branch.get("transfer_count") or 0) == 0
-            ),
-            None,
-        )
         try:
             rating = await asyncio.to_thread(
                 build_team_rating,
@@ -455,16 +439,8 @@ async def planner(
                 frames=transfer_frames,
                 bank=decision_bank or 0.0,
                 horizon=min(3, horizon),
-                current_horizon_points=(
-                    float(no_action_branch.get("expected_horizon_points") or 0.0)
-                    if no_action_branch
-                    else None
-                ),
-                recommended_horizon_points=(
-                    float(selected_branch.get("expected_horizon_points") or 0.0)
-                    if selected_branch
-                    else None
-                ),
+                squad_after=_squad_after_advice(decision, projected_players),
+                hit_cost=float((decision or {}).get("total_hit_cost") or 0),
             )
         except (ValueError, KeyError, IndexError):
             rating = None
@@ -678,28 +654,15 @@ async def provisional_team_rating(request: ProvisionalTeamRequest) -> dict[str, 
     except (ValueError, KeyError, IndexError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    branches = _optimized_evidence_branches(evidence)
-    selected = next((branch for branch in branches if branch.get("selected")), None)
-    no_action = next(
-        (
-            branch
-            for branch in branches
-            if branch.get("chip") is None and int(branch.get("transfer_count") or 0) == 0
-        ),
-        None,
-    )
+    decision = _decision_payload(action, squad, current_predictions)
     rating = await asyncio.to_thread(
         build_team_rating,
         squad=squad,
         frames=frames,
         bank=request.bank,
         horizon=3,
-        current_horizon_points=(
-            float(no_action.get("expected_horizon_points") or 0.0) if no_action else None
-        ),
-        recommended_horizon_points=(
-            float(selected.get("expected_horizon_points") or 0.0) if selected else None
-        ),
+        squad_after=_squad_after_advice(decision, projected_players),
+        hit_cost=float(decision["total_hit_cost"]),
         provisional=True,
     )
     player_rows = [_pool_row(player, player) for player in projected_players]
@@ -716,7 +679,7 @@ async def provisional_team_rating(request: ProvisionalTeamRequest) -> dict[str, 
         "chip_model": None,
         "squad": player_rows,
         "player_pool": player_rows,
-        "decision": _decision_payload(action, squad, current_predictions),
+        "decision": decision,
         "decision_evidence": evidence,
         "rating": rating,
     }
@@ -731,6 +694,17 @@ async def provisional_team_rating(request: ProvisionalTeamRequest) -> dict[str, 
 
 def clear_decision_center_cache() -> None:
     _DECISION_CENTER_CACHE.clear()
+
+
+def _squad_after_advice(
+    decision: dict[str, Any] | None, projected_players: list[dict[str, Any]]
+) -> Any:
+    """The 15 players this week's advice leaves behind. A Free Hit squad does not stay."""
+
+    if decision is None or decision["chip"] == "freehit":
+        return None
+    kept = [*decision["starting_ids"], *decision["bench_order"]]
+    return squad_frame([{"element": player_id} for player_id in kept], projected_players)
 
 
 def _optimized_evidence_branches(evidence: dict[str, Any]) -> list[dict[str, Any]]:

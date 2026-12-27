@@ -424,6 +424,21 @@ test("a chip call is labelled experimental and leaves the decision to the manage
   }
 });
 
+test("My Team names the chip instead of saying to keep the transfer", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("fpl_team_id", "1234567"));
+  for (const [chip, headline] of [["wildcard", "Play your Wildcard"], ["freehit", "Play your Free Hit"]]) {
+    decisionChipAction = chip;
+    try {
+      await page.goto("/dashboard");
+      await expect(page.getByRole("heading", { name: headline })).toBeVisible();
+      await expect(page.getByText("doesn’t change your squad’s grade")).toHaveCount(chip === "freehit" ? 1 : 0);
+      await expect(page.getByRole("heading", { name: "Keep the free transfer" })).toHaveCount(0);
+    } finally {
+      decisionChipAction = "save";
+    }
+  }
+});
+
 test("a wildcard call replaces the transfer advice", async ({ page }) => {
   decisionChipAction = "wildcard";
   try {
@@ -441,6 +456,7 @@ test("decision dashboard prioritizes recommendations and progressively discloses
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "My Team" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your squad is B+" })).toBeVisible();
+  await expect(page.getByText("15.0 points (7.5%) behind the best same-budget squad found")).toBeVisible();
   await expect(page.getByText("Best improvement", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "View this week’s plan" })).toBeVisible();
   await expect(page.getByText(/Rating score/)).toHaveCount(0);
@@ -762,9 +778,9 @@ async function mockApi(route: Route, decisionOverrides: Record<string, unknown> 
     deadline: "2026-08-21T19:00:00Z",
     rating: {
       grade: "B+",
-      score: 90,
+      score: 92.5,
       after_grade: "A-",
-      after_score: 92,
+      after_score: 95,
       horizon: 3,
       projected_points: 185,
       recommended_projected_points: 190,

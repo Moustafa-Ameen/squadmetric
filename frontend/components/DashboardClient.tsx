@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Check, CircleAlert, Clock3, Coins, Info, RefreshCw, Repeat2, Sparkles } from "lucide-react";
+import { ArrowRight, Check, CircleAlert, Clock3, Coins, Info, RefreshCw, Repeat2, Sparkles, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import { useDrawer } from "@/context/DrawerContext";
+import { formatChip } from "@/lib/decisionCenter";
 import type { DecisionCenterPlayer, DecisionCenterResponse, OverviewResponse, SeasonState, TeamRatingFactor } from "@/lib/types";
 import { SquadPitch, type VisualSquadPlayer } from "./SquadPitch";
 
@@ -15,13 +16,17 @@ export function DashboardClient({ overview, seasonState, seasonStateUnavailable,
   const gameweek = decisionCenter?.gameweek ?? seasonState?.next_gw ?? seasonState?.current_gw ?? 1;
   if (!rating) return <EmptyRating teamId={teamId} message={decisionCenter?.message} gameweek={gameweek} />;
 
-  const firstTransfer = recommendation?.transfers[0];
+  // A Wildcard or Free Hit replaces the week's transfers.
+  const replacesTransfers = ["wildcard", "freehit"].includes(recommendation?.chip_action ?? "");
+  const firstTransfer = replacesTransfers ? undefined : recommendation?.transfers[0];
   const current = decisionCenter?.current_lineup;
   const selectedLineup = lineupView === "current" && current ? current : recommendation;
   const pitchPlayers = selectedLineup
     ? visualPlayers(selectedLineup.starting_xi, selectedLineup.bench_order, selectedLineup.captain_id, selectedLineup.vice_captain_id)
     : [];
+  const chip = recommendation && recommendation.chip_action !== "save" ? formatChip(recommendation.chip_action) : null;
   const changed = rating.after_grade !== rating.grade;
+  const improved = changed && rating.after_score > rating.score;
   const bank = decisionCenter?.state_before?.bank;
   const freeTransfers = decisionCenter?.state_before?.free_transfers;
 
@@ -46,7 +51,7 @@ export function DashboardClient({ overview, seasonState, seasonStateUnavailable,
         <div className="flex flex-col items-center justify-center border-b border-slate-200 bg-slate-50/70 px-6 py-8 text-center lg:border-b-0 lg:border-r">
           <GradeCircle grade={rating.grade} />
           <div className="mt-5 text-xs font-black uppercase tracking-[0.14em] text-slate-500">Three-gameweek grade</div>
-          <div className="mt-2 text-sm font-semibold text-slate-700">{rating.gap_to_best.toFixed(1)} points behind the best same-budget squad found</div>
+          <div className="mt-2 text-sm font-semibold text-slate-700">{rating.gap_to_best.toFixed(1)} points ({(100 - rating.score).toFixed(1)}%) behind the best same-budget squad found</div>
         </div>
         <div className="border-b border-slate-200 p-6 sm:p-8 lg:border-b-0 lg:border-r">
           <div className="text-xs font-black uppercase tracking-[0.14em] text-violet-700">Squad assessment</div>
@@ -59,15 +64,18 @@ export function DashboardClient({ overview, seasonState, seasonStateUnavailable,
           <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.14em] text-violet-700"><Sparkles className="h-4 w-4" />Best improvement</div>
           {firstTransfer ? <>
             <h2 className="mt-4 text-xl font-black tracking-[-0.025em] text-slate-950">{firstTransfer.outgoing_name} <span className="text-slate-400">→</span> {firstTransfer.incoming_name}</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">{recommendation?.transfer_count === 1 ? "One transfer" : String(recommendation?.transfer_count) + " linked transfers"} worth <strong className="text-emerald-700">+{recommendation?.gain_vs_no_action.toFixed(1)} projected points</strong> over three gameweeks{recommendation?.hit_cost ? " after a " + recommendation.hit_cost + "-point hit" : ""}.</p>
+            <p className="mt-2 text-sm leading-6 text-slate-600">{recommendation?.transfer_count === 1 ? "One transfer" : String(recommendation?.transfer_count) + " linked transfers"}{chip ? " and your " + chip : ""} worth <strong className="text-emerald-700">+{recommendation?.gain_vs_no_action.toFixed(1)} projected points</strong> over three gameweeks{recommendation?.hit_cost ? " after a " + recommendation.hit_cost + "-point hit" : ""}.</p>
           </> : !recommendation ? <>
             <h2 className="mt-4 text-xl font-black text-slate-950">No advice for this squad yet</h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">{decisionCenter?.message ?? "SquadMetric couldn’t build a complete plan for this squad."}</p>
+          </> : chip ? <>
+            <h2 className="mt-4 text-xl font-black text-slate-950">Play your {chip}</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">The plan is worth <strong className="text-emerald-700">+{recommendation.gain_vs_no_action.toFixed(1)} projected points</strong> over three gameweeks.{recommendation.chip_action === "wildcard" ? "" : " The chip lasts one gameweek, so it doesn’t change your squad’s grade."}</p>
           </> : <>
             <h2 className="mt-4 text-xl font-black text-slate-950">Keep the free transfer</h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">No legal move adds enough value right now, so the plan keeps your transfers for later weeks.</p>
           </>}
-          {recommendation ? <div className="mt-6 flex items-center gap-3 rounded-2xl border border-violet-100 bg-white p-4"><GradeMini grade={rating.grade} label="Now" /><ArrowRight className="h-5 w-5 shrink-0 text-slate-300" /><GradeMini grade={rating.after_grade} label={changed ? "After move" : "Best action"} highlighted={changed} /></div> : null}
+          {recommendation ? <div className="mt-6 flex items-center gap-3 rounded-2xl border border-violet-100 bg-white p-4"><GradeMini grade={rating.grade} label="Now" /><ArrowRight className="h-5 w-5 shrink-0 text-slate-300" /><GradeMini grade={rating.after_grade} label={changed ? "After plan" : "No change"} highlighted={improved} /></div> : null}
           <Link href="/decisions" className="sm-primary-button mt-5 w-full justify-center px-4 py-3">View this week’s plan<ArrowRight className="h-4 w-4" /></Link>
         </div>
       </section>
@@ -95,7 +103,13 @@ function EmptyRating({ teamId, message, gameweek }: { teamId: string; message?: 
 }
 function GradeCircle({ grade }: { grade: string }) { const colors = gradeColors(grade); return <div className={"flex h-44 w-44 items-center justify-center rounded-full border-[12px] shadow-[inset_0_0_0_5px_rgba(255,255,255,0.9),0_16px_35px_rgba(15,23,42,0.12)] " + colors.border + " " + colors.background}><div className={"text-6xl font-black tracking-[-0.08em] " + colors.text}>{grade}</div></div>; }
 function GradeMini({ grade, label, highlighted = false }: { grade: string; label: string; highlighted?: boolean }) { const colors = gradeColors(grade); return <div className="flex flex-1 items-center gap-3"><span className={"flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-4 text-sm font-black " + colors.border + " " + colors.background + " " + colors.text}>{grade}</span><span className={"text-xs font-bold " + (highlighted ? "text-emerald-700" : "text-slate-600")}>{label}</span></div>; }
-function RatingFactor({ factor }: { factor: TeamRatingFactor }) { const warning = factor.status === "warning"; return <div className="flex items-start gap-3"><span className={"mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full " + (warning ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700")}>{warning ? <CircleAlert className="h-3 w-3" /> : <Check className="h-3 w-3" />}</span><div><div className="text-sm font-bold text-slate-900">{factor.label}</div><div className="mt-0.5 text-xs leading-5 text-slate-500">{factor.detail}</div></div></div>; }
+const FACTOR_STYLES = {
+  strong: { icon: Check, colors: "bg-emerald-100 text-emerald-700" },
+  improvable: { icon: TrendingUp, colors: "bg-amber-100 text-amber-700" },
+  warning: { icon: CircleAlert, colors: "bg-amber-100 text-amber-700" },
+  neutral: { icon: Info, colors: "bg-slate-100 text-slate-600" },
+};
+function RatingFactor({ factor }: { factor: TeamRatingFactor }) { const { icon: Icon, colors } = FACTOR_STYLES[factor.status]; return <div className="flex items-start gap-3"><span className={"mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full " + colors}><Icon className="h-3 w-3" /></span><div><div className="text-sm font-bold text-slate-900">{factor.label}</div><div className="mt-0.5 text-xs leading-5 text-slate-500">{factor.detail}</div></div></div>; }
 function QuickFact({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) { return <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-700">{icon}</span><div><div className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-500">{label}</div><div className="mt-0.5 text-sm font-black text-slate-950">{value}</div></div></div>; }
 function LineupButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) { return <button type="button" onClick={onClick} aria-pressed={active} className={"rounded-lg px-4 py-2 text-xs font-bold transition " + (active ? "bg-white text-violet-700 shadow-sm" : "text-slate-500 hover:text-slate-900")}>{children}</button>; }
 function visualPlayers(starters: DecisionCenterPlayer[], bench: DecisionCenterPlayer[], captainId: number | null, viceCaptainId: number | null): VisualSquadPlayer[] { return [...starters.map((player) => ({ ...visualPlayer(player), starter: true, captain: player.element_id === captainId, viceCaptain: player.element_id === viceCaptainId })), ...bench.map((player, index) => ({ ...visualPlayer(player), starter: false, benchOrder: index }))]; }
