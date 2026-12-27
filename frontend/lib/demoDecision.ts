@@ -133,10 +133,10 @@ export function createDemoDecisionCenter(gameweek: number, deadline: string | nu
     captain_model: "SquadMetric demo projection",
     chip_model: null,
     rating: {
-      grade: "C+",
-      score: 68,
-      after_grade: "B",
-      after_score: 77,
+      grade: "B+",
+      score: 93.1,
+      after_grade: "A-",
+      after_score: 95.7,
       horizon: 3,
       projected_points: 166.2,
       recommended_projected_points: 171,
@@ -146,7 +146,7 @@ export function createDemoDecisionCenter(gameweek: number, deadline: string | nu
       provisional: false,
       summary: "This sample squad has a strong core, but one low-impact midfield slot and an inefficient submitted lineup leave clear room to improve.",
       factors: [
-        { label: "Projected strength", status: "improvable", detail: "166.2 projected points over the next 3 gameweeks." },
+        { label: "Projected strength", status: "strong", detail: "166.2 projected points over the next 3 gameweeks." },
         { label: "Lineup efficiency", status: "warning", detail: "A high-upside midfielder is currently on the bench." },
         { label: "Transfer opportunity", status: "strong", detail: "One free transfer produces a meaningful projected gain." },
       ],

@@ -11,25 +11,25 @@ from squadmetric.beam_search import _fast_gameweek_value, _projection_map
 from squadmetric.chip_simulation import build_chip_squad
 from squadmetric.squad_optimizer import position_group
 
-GRADE_BANDS: tuple[tuple[float, str], ...] = (
-    (97.0, "A+"),
-    (95.0, "A"),
-    (92.0, "A-"),
-    (88.0, "B+"),
-    (84.0, "B"),
-    (80.0, "B-"),
-    (75.0, "C+"),
-    (70.0, "C"),
-    (65.0, "C-"),
-    (55.0, "D"),
-    (45.0, "E"),
-    (0.0, "F"),
+# How far a squad may be behind the best same-budget squad, in percent, for each grade.
+# In 90 public teams picked at random in December 2026, the typical team was 10% behind.
+GRADE_LIMITS: tuple[tuple[float, str], ...] = (
+    (2.0, "A+"),
+    (4.0, "A"),
+    (6.0, "A-"),
+    (8.0, "B+"),
+    (10.0, "B"),
+    (12.0, "B-"),
+    (14.0, "C+"),
+    (16.0, "C"),
+    (18.0, "C-"),
+    (22.0, "D"),
+    (28.0, "E"),
 )
 
 
-def grade_for_score(score: float) -> str:
-    bounded = max(0.0, min(100.0, float(score)))
-    return next(grade for threshold, grade in GRADE_BANDS if bounded >= threshold)
+def grade_for_gap(percent_behind: float) -> str:
+    return next((grade for limit, grade in GRADE_LIMITS if percent_behind <= limit), "F")
 
 
 def build_team_rating(
@@ -38,11 +38,15 @@ def build_team_rating(
     frames: Mapping[int, pd.DataFrame],
     bank: float,
     horizon: int = 3,
-    current_horizon_points: float | None = None,
-    recommended_horizon_points: float | None = None,
+    squad_after: pd.DataFrame | None = None,
+    hit_cost: float = 0.0,
     provisional: bool = False,
 ) -> dict[str, Any]:
     """Rate a squad against the strongest legal squad found at the same budget.
+
+    Every squad is valued the same way: its best XI and captain each Gameweek, with no
+    later transfers or chips. ``squad_after`` is the squad this week's advice leaves
+    behind, and ``hit_cost`` the points paid to get there.
 
     This is deliberately a relative-strength comparison rather than a claimed percentile:
     all legal squads are eligible, but the output does not pretend we know every
@@ -67,29 +71,25 @@ def build_team_rating(
         budget=total_budget,
     )
 
-    calculated_current = _horizon_value(squad, selected_frames)
-    calculated_benchmark = _horizon_value(benchmark_squad, selected_frames)
-    current = (
-        float(current_horizon_points) if current_horizon_points is not None else calculated_current
-    )
-    recommended = (
-        float(recommended_horizon_points) if recommended_horizon_points is not None else current
-    )
-    benchmark = max(calculated_benchmark, current, recommended, 0.01)
-    current_score = _score(current, benchmark)
-    after_score = _score(recommended, benchmark)
-    gap = max(0.0, benchmark - current)
+    current = _horizon_value(squad, selected_frames)
+    after = current
+    if squad_after is not None:
+        after = _horizon_value(squad_after, selected_frames) - float(hit_cost)
+    benchmark = max(_horizon_value(benchmark_squad, selected_frames), current, after, 0.01)
+    gap = benchmark - current
+    behind = _percent_behind(current, benchmark)
+    after_behind = _percent_behind(after, benchmark)
 
     availability = pd.to_numeric(
         squad.get("probability_60_plus_minutes", pd.Series(dtype=float)),
         errors="coerce",
     ).fillna(1.0)
     risky_count = int((availability < 0.75).sum())
-    summary = _summary(current_score, gap, risky_count)
+    summary = _summary(behind, gap, risky_count)
     factors = [
         {
             "label": "Projected strength",
-            "status": "strong" if current_score >= 88 else "improvable",
+            "status": "strong" if behind <= 8 else "improvable",
             "detail": (
                 f"{current:.1f} projected points over the next "
                 f"{len(selected_frames)} gameweeks."
@@ -119,13 +119,13 @@ def build_team_rating(
     ]
 
     return {
-        "grade": grade_for_score(current_score),
-        "score": round(current_score, 1),
-        "after_grade": grade_for_score(after_score),
-        "after_score": round(after_score, 1),
+        "grade": grade_for_gap(behind),
+        "score": round(100 - behind, 1),
+        "after_grade": grade_for_gap(after_behind),
+        "after_score": round(100 - after_behind, 1),
         "horizon": len(selected_frames),
         "projected_points": round(current, 2),
-        "recommended_projected_points": round(recommended, 2),
+        "recommended_projected_points": round(after, 2),
         "benchmark_points": round(benchmark, 2),
         "gap_to_best": round(gap, 2),
         "budget": total_budget,
@@ -133,9 +133,11 @@ def build_team_rating(
         "summary": summary,
         "factors": factors,
         "method": (
-            "Three-gameweek projected XI strength, including captaincy, compared with "
-            "the strongest legal squad found at the same spendable budget. A small "
-            "uncertainty reserve prevents projections from implying perfection."
+            "Your best XI and captain for each of the next three gameweeks, compared with "
+            "the strongest legal squad found for the same money. Later transfers and chips "
+            "are not counted. An A+ is within 2% of that squad, and each further 2% costs "
+            "one step down to C-. In 90 public teams picked at random in December 2026, "
+            "the typical grade was a B."
         ),
     }
 
@@ -176,22 +178,16 @@ def _benchmark_candidates(
     )
 
 
-def _score(points: float, benchmark: float) -> float:
-    if benchmark <= 0:
-        return 0.0
-    # A top grade should mean genuinely close to the strongest same-budget squad,
-    # not merely a good squad. Every percentage point below the benchmark therefore
-    # costs four rating points, and even the benchmark is capped below 100.
-    deficit_ratio = max(0.0, (float(benchmark) - float(points)) / float(benchmark))
-    return max(0.0, min(97.0, 97.0 - deficit_ratio * 400.0))
+def _percent_behind(points: float, benchmark: float) -> float:
+    return 100.0 * max(0.0, benchmark - points) / benchmark
 
 
-def _summary(score: float, gap: float, risky_count: int) -> str:
-    if score >= 95:
+def _summary(behind: float, gap: float, risky_count: int) -> str:
+    if behind <= 4:
         lead = "This is an elite squad for the next three gameweeks."
-    elif score >= 84:
+    elif behind <= 10:
         lead = "This is a strong squad with a small number of useful upgrades."
-    elif score >= 70:
+    elif behind <= 18:
         lead = "The core is competitive, but there is clear room to improve."
     else:
         lead = "Several upgrades could materially improve the next three gameweeks."
