@@ -3,27 +3,27 @@
     "captain": {
       "class": "sklearn.pipeline.Pipeline",
       "path": "live_2026_27_captain_points.joblib",
-      "sha256": "0e862b7bbbac223831b75e8c77fc1616c305a4fe88a81078e39eaf07c555b4d4"
+      "sha256": "e6fd85c766ac881465840f67c4498f723edbfffc62ab8985e80228c55e564739"
     },
     "gradient": {
       "class": "sklearn.pipeline.Pipeline",
       "path": "live_2026_27_gradient_points.joblib",
-      "sha256": "2b5c018f654a8ab5cfc335689d91dac46c49c3c168a633afbbc0f5ff0c86d041"
+      "sha256": "a7f5b35ffa6f7918a2541a6f67de88ffedd448c50eb51cf779717f1bec972585"
     },
     "minutes_band": {
       "class": "squadmetric.minutes_model.MinutesBandConditionalModel",
       "path": "live_2026_27_minutes_band.joblib",
-      "sha256": "f3bdec3f408578b763126edf4da9c5a0cc0fbf487390b4af3144d68c95faf39f"
+      "sha256": "700c401c0d63d1172755e19c8038f0257f818f0311a63eab7727c1171ccd259f"
     },
     "minutes_binary": {
       "class": "sklearn.pipeline.Pipeline",
       "path": "live_2026_27_minutes_binary.joblib",
-      "sha256": "29e7a97289126032602aaa604d73f57f3d994b7adcaf4b44a24a00f7ebedb3a8"
+      "sha256": "ca4d5d94d4dee36bb4c9e00a2693886d403e8199c11ca0a515ce91aa711540d0"
     },
     "ridge": {
       "class": "sklearn.pipeline.Pipeline",
       "path": "live_2026_27_ridge_points.joblib",
-      "sha256": "f2bf4cd6cadefb768a6d14c42bf17280bc3914e978f89f7999b31d4a2d68da88"
+      "sha256": "8cacd3a0384decee185845ef6b716ba84a8b6bb0be47cd28022f4683f386a5e0"
     }
   },
   "feature_columns": [
@@ -52,15 +52,16 @@
     13,
     14,
     15,
-    16
+    16,
+    17
   ],
-  "finalized_current_season_hash": "8a35e3a6edf034948d7af259f09f4cf4d10ade06baed3d9ffc149447540fa011",
-  "finalized_current_season_rows": 10549,
-  "generated_at": "2026-12-22T15:12:48.084021Z",
+  "finalized_current_season_hash": "2119232ff6f1fb391b9d76be99e900cd1d6fe2792071728c467fd4d64e21d34c",
+  "finalized_current_season_rows": 11235,
+  "generated_at": "2026-12-28T18:02:01.992589Z",
   "opponent_strength_venue": "player",
   "schema_version": "live-models-v2-finalized-current-season",
   "target_season": "2026-27",
-  "training_rows": 95860,
+  "training_rows": 96546,
   "training_seasons": [
     "2023-24",
     "2024-25",
